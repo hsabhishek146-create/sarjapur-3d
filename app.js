@@ -11,7 +11,7 @@ const isDark = () => {
 };
 const pal = () => false
   ? { bg: '#1b1f23', area: '#22272c', green: '#24382a', water: '#1d3550', road: '#59616a', major: '#8a939c', casing: '#101316', wall: '#7c858e', bld: '#d9dde1', home: '#9cc1ff', sel: '#6aa2ff', sale: '#ff8a57', rent: '#6aa2ff', both: '#c98bff', none: '#4a5158' }
-  : { bg: '#ECE9E1', area: '#E3DFD4', green: '#B9DA9F', water: '#86BDE2', road: '#FFFFFF', major: '#F6D46F', casing: '#CFC8B8', wall: '#8F8879', bld: '#FFFFFF', home: '#D6E4F0', sel: '#2A2B2E', sale: '#C2693E', rent: '#2F5D8A', both: '#7A5A7E', none: '#DCD7CB' };
+  : { bg: '#D6D1C4', area: '#D0CABC', green: '#A9CF8F', water: '#7CB6DE', road: '#FFFFFF', major: '#F6D46F', casing: '#B4AC9B', wall: '#8F8879', bld: '#FFFFFF', home: '#D6E4F0', sel: '#2A2B2E', sale: '#C2693E', rent: '#2F5D8A', both: '#7A5A7E', none: '#C9C3B6' };
 
 // ---------- helpers ----------
 function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -208,7 +208,7 @@ let ready = new Promise(r => map.on('load', r)).then(async () => {
     map.addLayer({ id: 'bld-base', type: 'fill-extrusion', source: BSRC, 'source-layer': 'building', minzoom: 13,
       paint: { 'fill-extrusion-color': '#FFFFFF', 'fill-extrusion-height': ['max', ['coalesce', ['get', 'render_height'], 0], 4], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, 0.95], 'fill-extrusion-vertical-gradient': true } }, lbl);
-    map.setLight({ anchor: 'map', position: [1.5, 210, 40], intensity: 0.55, color: '#ffffff' });
+    map.setLight({ anchor: 'map', position: [1.5, 210, 45], intensity: 0.7, color: '#ffffff' });
     addGob();
     addHeights();
   } catch (e) {
@@ -226,7 +226,7 @@ function addGob() {
     if (!addGob.p) { addGob.p = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', addGob.p.tile); }
     map.addSource('gob', { type: 'vector', url: 'pmtiles://' + GOB_URL, attribution: 'Buildings: <a href="https://sites.research.google/open-buildings/" target="_blank" rel="noopener">Google Open Buildings</a>' });
     map.addLayer({ id: 'gob-3d', type: 'fill-extrusion', source: 'gob', 'source-layer': 'buildings', minzoom: 14,
-      paint: { 'fill-extrusion-color': '#FBF9F4', 'fill-extrusion-height': GOB_H, 'fill-extrusion-base': 0,
+      paint: { 'fill-extrusion-color': '#FFFFFF', 'fill-extrusion-height': GOB_H, 'fill-extrusion-base': 0,
         'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.6, 0.92], 'fill-extrusion-vertical-gradient': true } }, 'bld-base');
   } catch (e) { console.warn('Extra buildings unavailable', e); }
 }
@@ -260,9 +260,9 @@ async function addHeights() {
 // Recolour the base map's own layers into the paper palette
 function paper(st) {
   // Sunlit model, high contrast: every kind of place has its own clear colour
-  const P = { bg: '#ECE9E1', land: '#E3DFD4', green: '#B9DA9F', water: '#86BDE2', road: '#FFFFFF', minorCase: '#CFC8B8',
+  const P = { bg: '#D6D1C4', land: '#D0CABC', green: '#A9CF8F', water: '#7CB6DE', road: '#FFFFFF', minorCase: '#B4AC9B',
     major: '#F6D46F', majorCase: '#C9A347', moto: '#F0AE63', motoCase: '#C4823A', path: '#D3CCBD', rail: '#ABA393',
-    text: '#35332E', wtext: '#215F8C', halo: '#F7F5F0', bound: '#A79F90' };
+    text: '#2E2C28', wtext: '#1D5985', halo: '#F4F1EA', bound: '#9A9283' };
   for (const l of st.layers) {
     const sl = l['source-layer'] || '', id = l.id || '', p = l.paint = l.paint || {};
     if (l.type === 'background') p['background-color'] = P.bg;
@@ -330,7 +330,7 @@ function refresh() {
   const feats = fileFeats.concat([...live.values()].map(v => v.f));
   const gj = prepare(feats, fileFeats.length ? fileLabel : 'the base map', false, true);
   if (map.getSource('osm')) map.getSource('osm').setData(gj);
-  else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); map.setLight({ anchor: 'map', position: [1.5, 210, 40], intensity: 0.55, color: '#ffffff' }); }
+  else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); map.setLight({ anchor: 'map', position: [1.5, 210, 45], intensity: 0.7, color: '#ffffff' }); }
   recolor();
   if (ME) { computeNear(); recolor(); if (!$('panel').hidden && !selId) nearList(); }
 }
@@ -345,7 +345,7 @@ async function show(features, label, demo) {
   const gj = prepare(features.concat([...live.values()].map(v => v.f)), label, demo);
   if (map.getSource('osm')) map.getSource('osm').setData(gj);
   else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); }
-  map.setLight({ anchor: 'map', position: [1.5, 210, 40], intensity: 0.55, color: '#ffffff' });
+  map.setLight({ anchor: 'map', position: [1.5, 210, 45], intensity: 0.7, color: '#ffffff' });
   recolor();
   closePanel();
   $('start').hidden = true;
