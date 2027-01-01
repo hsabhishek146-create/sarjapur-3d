@@ -71,9 +71,9 @@ function addDsrTowers(map) {
   };
   overlay.onDraw = ({ transformer }) => {
     camera.projectionMatrix.fromArray(transformer.fromLatLngAltitude({ ...ORIGIN, altitude: 0 }));
-    renderer.state.reset();
+    renderer.resetState();
     renderer.render(scene, camera);
-    renderer.state.reset();
+    renderer.resetState();
   };
   overlay.onContextLost = () => { if (renderer) renderer.dispose(); renderer = null; };
   overlay.setMap(map);
