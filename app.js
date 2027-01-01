@@ -109,7 +109,7 @@ function prepare(features, label, demo, keep) {
 const map = new maplibregl.Map({
   container: 'map',
   style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': pal().bg } }] },
-  minZoom: 10,
+  minZoom: 10, maxBounds: [[77.25, 12.65], [77.95, 13.30]], // Bengaluru and its edges
   center: CENTER, zoom: 15.6, pitch: 58, bearing: -25, maxPitch: 78,
   attributionControl: { compact: true, customAttribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' }
 });
