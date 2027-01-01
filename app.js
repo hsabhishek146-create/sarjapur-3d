@@ -211,6 +211,7 @@ let ready = new Promise(r => map.on('load', r)).then(async () => {
     map.setLight({ anchor: 'map', position: [1.5, 210, 45], intensity: 0.7, color: '#ffffff' });
     addGob();
     addHeights();
+    addNames();
   } catch (e) {
     console.warn('Base map unavailable', e);
   }
@@ -255,6 +256,34 @@ async function addHeights() {
     HGT.sync = sync; map.on('moveend', sync); sync();
     $('ver').textContent += ' · real heights loaded';
   } catch (e) { console.warn('No real heights file', e); }
+}
+
+// ---------- names of places and buildings from OpenStreetMap ----------
+function labelFont() {
+  const l = map.getStyle().layers.find(x => x.type === 'symbol' && x.layout && x.layout['text-font']);
+  return l ? l.layout['text-font'] : ['Noto Sans Regular'];
+}
+const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']];
+function addNames() {
+  try {
+    const font = labelFont();
+    map.addLayer({ id: 'poi-names', type: 'symbol', source: BSRC, 'source-layer': 'poi', minzoom: 14.5,
+      filter: ['has', 'name'],
+      layout: { 'text-field': NAME, 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 11, 18, 14],
+        'text-max-width': 8, 'text-line-height': 1.15, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99], 'text-padding': 4 },
+      paint: { 'text-color': '#2E2C28', 'text-halo-color': '#F4F1EA', 'text-halo-width': 1.6, 'text-halo-blur': 0.3,
+        'text-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.2, 1] } });
+  } catch (e) { console.warn('No place names', e); }
+}
+function addOwnNames() {
+  if (!map.getSource('osm') || map.getLayer('u-names')) return;
+  try {
+    map.addLayer({ id: 'u-names', type: 'symbol', source: 'osm', minzoom: 14,
+      filter: ['all', ['has', 'name'], ['in', ['get', '_k'], ['literal', ['building', 'area']]]],
+      layout: { 'text-field': ['get', 'name'], 'text-font': labelFont(), 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 11, 18, 15],
+        'text-max-width': 9, 'text-padding': 4, 'text-allow-overlap': false },
+      paint: { 'text-color': '#1F3F5E', 'text-halo-color': '#F4F1EA', 'text-halo-width': 1.8 } });
+  } catch (e) { console.warn('No own names', e); }
 }
 
 // Recolour the base map's own layers into the paper palette
@@ -330,7 +359,7 @@ function refresh() {
   const feats = fileFeats.concat([...live.values()].map(v => v.f));
   const gj = prepare(feats, fileFeats.length ? fileLabel : 'the base map', false, true);
   if (map.getSource('osm')) map.getSource('osm').setData(gj);
-  else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); map.setLight({ anchor: 'map', position: [1.5, 210, 45], intensity: 0.7, color: '#ffffff' }); }
+  else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); addOwnNames(); map.setLight({ anchor: 'map', position: [1.5, 210, 45], intensity: 0.7, color: '#ffffff' }); }
   recolor();
   if (ME) { computeNear(); recolor(); if (!$('panel').hidden && !selId) nearList(); }
 }
@@ -344,7 +373,7 @@ async function show(features, label, demo) {
   clearMe();
   const gj = prepare(features.concat([...live.values()].map(v => v.f)), label, demo);
   if (map.getSource('osm')) map.getSource('osm').setData(gj);
-  else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); }
+  else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); addOwnNames(); }
   map.setLight({ anchor: 'map', position: [1.5, 210, 45], intensity: 0.7, color: '#ffffff' });
   recolor();
   closePanel();
