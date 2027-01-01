@@ -202,7 +202,7 @@ let ready = new Promise(r => map.on('load', r)).then(async () => {
       }
     }
     paper(st);
-    await new Promise((ok, no) => { map.once('style.load', ok); map.once('error', no); map.setStyle(st); });
+    await new Promise(ok => { const t = setTimeout(ok, 15000); map.once('style.load', () => { clearTimeout(t); ok(); }); map.setStyle(st); });
     BASE = true;
     const lbl = firstLabel();
     map.addLayer({ id: 'bld-base', type: 'fill-extrusion', source: BSRC, 'source-layer': 'building', minzoom: 13,
