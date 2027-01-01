@@ -1,5 +1,5 @@
 // DSR Highland Greenz towers on the Google map. Footprints from OpenStreetMap, design from a resident's photo (approximate).
-function addDsrTowers(map) {
+function addDsrTowers(map, THREE) {
   const ORIGIN = { lat: 12.8963283, lng: 77.6960855 };
   const TOWERS = [[[-71.69,61.05],[-82.54,83.19],[-42.94,104.19],[-30.2,81.69]],[[-21.28,87.2],[-33.07,108.92],[8.11,129.93],[18.53,107.69]],[[-35.32,-12.8],[-46.36,11.22],[-5.49,30.51],[7.26,7.31]],[[14.68,14.74],[5.55,34.02],[67.99,64.22],[78.26,45.55]],[[-35.77,-100.51],[-47.33,-77.64],[-7.08,-58.77],[4.9,-80.49]],[[-10.36,-59.01],[-21.7,-36.47],[18.63,-16.44],[29.54,-39.91]],[[38.63,-31.72],[29.49,-12.07],[90.52,18.4],[98.42,-0.92]],[[-21.95,-134.68],[-30.82,-117.74],[12.31,-96.74],[21.09,-113.93]]]; // metres east and south of ORIGIN
   const parts3={},place=new THREE.Matrix4();
@@ -61,8 +61,8 @@ function addDsrTowers(map) {
   const overlay = new google.maps.WebGLOverlayView();
   overlay.onAdd = () => {
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera();
-    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(-0.4, -0.8, 1); scene.add(sun);
+    scene.add(new THREE.AmbientLight(0xffffff, 2.0));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-0.4, -0.8, 1); scene.add(sun);
     scene.add(model);
   };
   overlay.onContextRestored = ({ gl }) => {
@@ -71,7 +71,9 @@ function addDsrTowers(map) {
   };
   overlay.onDraw = ({ transformer }) => {
     camera.projectionMatrix.fromArray(transformer.fromLatLngAltitude({ ...ORIGIN, altitude: 0 }));
-    renderer.resetState();
+    // As in Google's example: draw on whatever surface the map has bound, then hand the state back.
+    // Resetting before the draw would switch away from that surface.
+    overlay.requestRedraw();
     renderer.render(scene, camera);
     renderer.resetState();
   };

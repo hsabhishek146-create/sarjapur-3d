@@ -23,8 +23,7 @@ body{font:14px/1.5 system-ui,sans-serif;color:#202124}
 <button class="btn" id="me" type="button">My location</button>
 <button class="btn" id="dsr" type="button">DSR Greenz</button>
 <div id="msg" role="status" hidden></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="dsr3d.js?v=1798826044"></script>
+<script src="dsr3d.js?v=1798826166"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
@@ -39,7 +38,9 @@ function init() {
     ...(MAP_ID ? { mapId: MAP_ID } : {})
   });
   const info = new google.maps.InfoWindow();
-  try { addDsrTowers(map); } catch (e) { console.warn(e); msg('The 3D towers could not load.'); }
+  import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
+    .then(THREE => addDsrTowers(map, THREE))
+    .catch(e => { console.warn(e); msg('The 3D towers could not load: ' + e.message); });
   const home = new google.maps.Marker({ map, position: DSR, title: 'DSR Highland Greenz' });
   home.addListener('click', () => { info.setContent('<b>DSR Highland Greenz</b><br>Flat listings coming here.'); info.open(map, home); });
   document.getElementById('dsr').onclick = () => { map.panTo(DSR); map.setZoom(18); };
