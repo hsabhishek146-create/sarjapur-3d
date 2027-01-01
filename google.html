@@ -52,11 +52,39 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #align .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #align .g button{font-weight:600;font-size:16px;padding:0}
 #align textarea{width:100%;margin-top:8px;font-size:11px}
+#flats{max-height:59%;display:flex;flex-direction:column;--sale:#B4552A;--rent:#3E5C7A}
+@media(prefers-color-scheme:dark){#flats{--sale:#F0A27C;--rent:#9DBCE0}}
+.fhead{display:flex;align-items:center;gap:8px;padding:2px 2px 8px 8px;flex:none}
+.ftitle{flex:1;line-height:1.25}.ftitle b{font-size:17px;display:block}.ftitle small{color:var(--mute);font-size:12px}
+.sampletag{flex:none;font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;background:#FFD98A;color:#4A3200}
+.fx{flex:none;width:44px;padding:0;border:0;background:var(--soft);border-radius:50%;font-size:18px}
+.plain{padding-bottom:5px}
+.plain button{padding:0 13px;min-height:40px}
+.plain button::before{display:none}
+.plain button.on{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.plain button.none:not(.on){color:var(--mute);border-style:dashed}
+.fbody{overflow:auto}
+.fbody .row{border-bottom:1px solid var(--soft);border-radius:0}
+.fprice{flex:none;text-align:right;font-weight:600}.fprice small{font-weight:500}
+.fprice small.sale{color:var(--sale)}.fprice small.rent{color:var(--rent)}
+.bigprice{font-size:26px;font-weight:700;padding:0 8px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:8px;font-size:14px}.facts dt{color:var(--mute)}.facts dd{margin:0}
+.fnote{margin:8px;font-size:12px;color:var(--mute)}
+.fask{display:flex;gap:8px;padding:4px}
+.ask,.call{display:grid;place-items:center;min-height:48px;padding:0 14px;border-radius:14px;font-weight:600;font-size:14px;text-decoration:none;color:var(--ink);border:1px solid var(--line)}
+.ask{flex:1;background:#0B7A4B;border-color:#0B7A4B;color:#fff}
+#badges{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.badge{position:absolute;left:0;top:0;pointer-events:auto;min-height:28px;display:flex;align-items:center;gap:4px;padding:2px 4px 2px 8px;border-radius:14px;font-size:12px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.badge::after{content:"";position:absolute;inset:-8px 0}
+.badge i{font-style:normal;font-weight:700;color:#fff;min-width:20px;padding:4px 5px;border-radius:10px;text-align:center}
+.badge i.sale{background:#B4552A}.badge i.rent{background:#3E5C7A}
+.badge.on{outline:3px solid #FFB300}
 #msg{position:fixed;left:12px;right:12px;top:72px;z-index:8;background:var(--ink);color:var(--panel);padding:10px 14px;border-radius:12px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="badges"></div>
 <div id="search" hidden></div>
 <button id="me" type="button" aria-label="My location"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></button>
 <nav id="dock" aria-label="Map controls">
@@ -66,10 +94,11 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <button id="bLayers" type="button" aria-expanded="false" aria-controls="layers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Layers</span></button>
 </nav>
 <div id="nearby" class="sheet" hidden><div class="chips" id="chips"></div><div id="from"></div><div id="list" aria-live="polite"></div></div>
+<div id="flats" class="sheet" hidden></div>
 <div id="layers" class="sheet" hidden>
   <button class="row" id="bSat" type="button" aria-pressed="false"><span>Satellite view</span><i class="sw" aria-hidden="true"></i></button>
   <button class="row on" id="bTow" type="button" aria-pressed="true"><span>3D society model<small>DSR Highland Greenz towers and entrance</small></span><i class="sw" aria-hidden="true"></i></button>
-  <button class="row" id="dsr" type="button"><span>DSR Highland Greenz<small>Go to the society</small></span></button>
+  <button class="row" id="dsr" type="button"><span>Flats in DSR Highland Greenz<small>For sale and rent, sample listings</small></span></button>
   <button class="row" id="gate" type="button"><span>Entrance gate<small>View from the road</small></span></button>
   <button class="row" id="al" type="button"><span>Align 3D model<small>Match towers to the satellite view</small></span></button>
 </div>
@@ -84,7 +113,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
 </div>
 <div id="msg" role="status" hidden></div>
-<script src="dsr3d.js?v=1798827726"></script>
+<script src="dsr3d.js?v=1798828733"></script>
+<script src="flats.js?v=1798828733"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
@@ -107,7 +137,7 @@ function wireAlign(map, dsr) {
     if (navigator.clipboard) navigator.clipboard.writeText(vals.value).then(() => msg('Copied. Paste it into the chat.'), () => msg('Select the text in the box and copy it.'));
   };
   const open = on => {
-    panel.hidden = !on; el('dock').hidden = el('me').hidden = on; el('layers').hidden = el('search').hidden = true; msg('');
+    panel.hidden = !on; el('dock').hidden = el('me').hidden = el('badges').hidden = on; el('layers').hidden = el('search').hidden = true; msg('');
     // top view over satellite imagery, so roofs can be matched
     if (on) { map.setMapTypeId('hybrid'); map.moveCamera({ center: DSR, zoom: 18, tilt: 0, heading: 0 }); }
     else { map.setMapTypeId(el('bSat').classList.contains('on') ? 'hybrid' : 'roadmap'); map.moveCamera({ tilt: 60, heading: 20 }); }
@@ -161,12 +191,8 @@ function init() {
     return { url: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32" width="${w}" height="${hh}"><path d="M12 31S2 19.5 2 11.5a10 10 0 0 1 20 0C22 19.5 12 31 12 31z" fill="${color}" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="11.5" r="4" fill="#fff"/></svg>`),
       scaledSize: new google.maps.Size(w, hh), anchor: new google.maps.Point(w / 2, hh) };
   };
-  import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
-    .then(THREE => { const dsr = addDsrTowers(map, THREE); wireAlign(map, dsr); model = dsr; model.show(towersOn); })
-    .catch(e => { console.warn(e); msg('The 3D towers could not load: ' + e.message); });
   const home = new google.maps.Marker({ map, position: DSR, title: 'DSR Highland Greenz', icon: pinIcon('#2A2B2E') });
-  home.addListener('click', () => { info.setContent(['DSR Highland Greenz', line('Flat listings coming here.')]); info.open(map, home); });
-  document.getElementById('dsr').onclick = () => { go(DSR, 18); };
+  home.addListener('click', () => { flats.openTower(null); });
 
   document.getElementById('gate').onclick = () => map.moveCamera({ center: { lat: 12.89628, lng: 77.69472 }, zoom: 19.6, tilt: 67, heading: 119 });
   document.getElementById('al').onclick = () => msg('The 3D model is still loading.');
@@ -174,7 +200,11 @@ function init() {
   // bottom bar
   const el = id => document.getElementById(id);
   let model = null, towersOn = true;
+  const flats = wireFlats({ panel: el('flats'), badges: el('badges'), msg,
+    onOpen: () => { sheet(null); asked++; clearPins(); },
+    goTo: p => { const z = Math.max(18.7, Math.min(19.5, map.getZoom())); halt(); fly(above(p, z), z); } });
   const sheet = name => {
+    if (flats.isOpen()) flats.close();
     for (const [s, b] of [['nearby', 'bNear'], ['layers', 'bLayers'], ['search', 'bSearch']]) {
       const on = s === name && el(s).hidden;
       el(s).hidden = !on; el(b).setAttribute('aria-expanded', on); el(b).classList.toggle('on', on);
@@ -186,10 +216,19 @@ function init() {
   el('bSearch').onclick = () => { sheet('search'); const box = el('search').firstElementChild; if (box && !el('search').hidden) box.focus(); };
   el('b3d').onclick = () => { const on = map.getTilt() < 20; map.moveCamera({ tilt: on ? 60 : 0, heading: on ? 20 : 0 }); toggle('b3d', on); };
   map.addListener('tilt_changed', () => toggle('b3d', map.getTilt() >= 20));
-  map.addListener('click', () => { sheet(null); info.close(); });
+  let tap = null;
+  for (const t of ['pointerdown', 'pointerup']) el('map').addEventListener(t, e => { tap = e; }, { passive: true, capture: true });
+  map.addListener('click', e => {
+    info.close();
+    const r = el('map').getBoundingClientRect(), hit = model && tap && model.pickAt((tap.clientX - r.left) / r.width * 2 - 1, 1 - (tap.clientY - r.top) / r.height * 2);
+    if (!hit) return sheet(null);
+    if (e && e.stop) e.stop(); // keep Google's own place card closed
+    flats.openTower(hit.name, hit.floor);
+  });
   el('bSat').onclick = () => { const on = !el('bSat').classList.contains('on'); toggle('bSat', on); map.setMapTypeId(on ? 'hybrid' : 'roadmap'); };
   el('bTow').onclick = () => { towersOn = !towersOn; toggle('bTow', towersOn); if (model) model.show(towersOn); };
-  for (const id of ['dsr', 'gate']) el(id).addEventListener('click', () => sheet(null));
+  el('gate').addEventListener('click', () => sheet(null));
+  el('dsr').onclick = () => { flats.openTower(null); fly(above(DSR, 17.5), 17.5); };
 
   // nearby places (Places API (New)), searched only when asked
   const KINDS = {
@@ -267,6 +306,10 @@ function init() {
   }));
   el('bNear').addEventListener('click', () => { if (el('nearby').hidden) { asked++; clearPins(); } });
   for (const id of ['bLayers', 'bSearch']) el(id).addEventListener('click', () => { asked++; clearPins(); });
+
+  import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
+    .then(THREE => { const dsr = addDsrTowers(map, THREE); wireAlign(map, dsr); model = dsr; model.show(towersOn); flats.model(dsr); })
+    .catch(e => { console.warn(e); msg('The 3D towers could not load: ' + e.message); });
 
   // search (Places API (New))
   try {

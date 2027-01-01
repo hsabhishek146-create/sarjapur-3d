@@ -74,6 +74,11 @@ function addDsrTowers(map, THREE) {
       m.frustumCulled = false;
       inner.add(m);
     }
+    // plain block of the same size, never drawn, for working out which tower and floor was tapped
+    const shape = new THREE.Shape(t.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const pick = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 43, bevelEnabled: false }), new THREE.MeshBasicMaterial());
+    pick.rotation.x = -Math.PI / 2; pick.visible = false; pick.name = DSR_NAMES[i]; inner.add(pick);
+    Object.assign(items[DSR_NAMES[i]], { pick, t });
   });
 
   // ---- entrance ----
@@ -145,6 +150,40 @@ function addDsrTowers(map, THREE) {
   try { saved = JSON.parse(localStorage.getItem('dsrAlign')) || {}; } catch (err) { }
   for (const name of ['All', ...Object.keys(items)]) { state[name] = [...(saved[name] || DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); }
 
+  // ---- picking a tower and floor (ground level 4 m, floors 3 m, 12 floors) ----
+  let band = null, frame = null;
+  const clearBand = () => { if (band) { band.removeFromParent(); band.geometry.dispose(); band.material.dispose(); band = null; } };
+  const showBand = (name, floor) => {
+    clearBand();
+    const o = floor && items[name];
+    if (o) {
+      const shape = new THREE.Shape(o.t.map(([x, z]) => { const dx = x - o.cx, dz = z - o.cz, d = Math.hypot(dx, dz); return new THREE.Vector2(x + dx / d * 3, -(z + dz / d * 3)); }));
+      band = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 3, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: 0xffb300, transparent: true, opacity: .8, depthWrite: false }));
+      band.rotation.x = -Math.PI / 2; band.position.y = 4 + (floor - 1) * 3; band.renderOrder = 5; band.frustumCulled = false;
+      o.inner.add(band);
+    }
+    overlay.requestRedraw();
+  };
+  const ray = new THREE.Raycaster(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
+  const pickAt = (x, y) => { // x, y from -1 to 1 across the map
+    if (!camera || !model.visible) return null;
+    model.updateMatrixWorld(true); inv.copy(camera.projectionMatrix).invert();
+    ray.ray.origin.set(x, y, -1).applyMatrix4(inv);
+    ray.ray.direction.set(x, y, 1).applyMatrix4(inv).sub(ray.ray.origin).normalize();
+    const hit = ray.intersectObjects(Object.values(items).map(o => o.pick).filter(Boolean), false)[0];
+    return hit ? { name: hit.object.name, floor: Math.max(1, Math.min(12, Math.floor((hit.point.z - 4) / 3) + 1)) } : null;
+  };
+  const tops = () => Object.values(items).filter(o => o.pick).map(o => {
+    v.set(0, 46, 0); o.g.localToWorld(v);
+    const m = camera.projectionMatrix.elements, w = m[3] * v.x + m[7] * v.y + m[11] * v.z + m[15];
+    v.applyMatrix4(camera.projectionMatrix);
+    return { name: o.pick.name, x: v.x, y: v.y, ahead: w > 0 };
+  });
+  const place0 = name => { // where a tower stands
+    const p = new THREE.Vector3(); model.updateMatrixWorld(true); items[name].g.getWorldPosition(p);
+    return { lat: ORIGIN.lat + p.y / KY, lng: ORIGIN.lng + p.x / KX };
+  };
+
   let renderer, scene, camera;
   const overlay = new google.maps.WebGLOverlayView();
   overlay.onAdd = () => {
@@ -164,6 +203,7 @@ function addDsrTowers(map, THREE) {
     overlay.requestRedraw();
     renderer.render(scene, camera);
     renderer.resetState();
+    if (frame) frame(model.visible ? tops() : []);
   };
   overlay.onContextLost = () => { if (renderer) renderer.dispose(); renderer = null; };
   overlay.setMap(map);
@@ -174,6 +214,7 @@ function addDsrTowers(map, THREE) {
     names: ['All', ...Object.keys(items)],
     nudge(name, e, n, turn, size) { const s = state[name]; s[0] = round(s[0] + e); s[1] = round(s[1] + n); s[2] = round(s[2] + turn); s[3] = round(s[3] * size); apply(name); save(); overlay.requestRedraw(); },
     reset(name) { state[name] = [...(DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); save(); overlay.requestRedraw(); },
+    pickAt, band: showBand, where: place0, onframe(f) { frame = f; },
     show(on) { model.visible = on; overlay.requestRedraw(); },
     values: () => JSON.stringify(Object.fromEntries(Object.entries(state).filter(([, s]) => s[0] || s[1] || s[2] || s[3] !== 1)))
   };
