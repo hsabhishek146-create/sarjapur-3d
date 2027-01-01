@@ -113,13 +113,15 @@ function init() {
     disableDefaultUI: true,
     ...(MAP_ID ? { mapId: MAP_ID } : {})
   });
+  // one jump: panTo followed by setZoom cancels the pan on a vector map
+  const go = (center, zoom) => map.moveCamera({ center, zoom });
   const info = new google.maps.InfoWindow();
   import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
     .then(THREE => { const dsr = addDsrTowers(map, THREE); wireAlign(map, dsr); model = dsr; model.show(towersOn); })
     .catch(e => { console.warn(e); msg('The 3D towers could not load: ' + e.message); });
   const home = new google.maps.Marker({ map, position: DSR, title: 'DSR Highland Greenz' });
   home.addListener('click', () => { info.setContent('<b>DSR Highland Greenz</b><br>Flat listings coming here.'); info.open(map, home); });
-  document.getElementById('dsr').onclick = () => { map.panTo(DSR); map.setZoom(18); };
+  document.getElementById('dsr').onclick = () => { go(DSR, 18); };
 
   document.getElementById('gate').onclick = () => map.moveCamera({ center: { lat: 12.89628, lng: 77.69472 }, zoom: 19.6, tilt: 67, heading: 119 });
   document.getElementById('al').onclick = () => msg('The 3D model is still loading.');
@@ -185,10 +187,15 @@ function init() {
         const pin = new google.maps.Marker({ map, position: pos, title: p.displayName });
         const open = () => { const b = document.createElement('b'); b.textContent = p.displayName; info.setContent(b); info.open(map, pin); };
         pin.addListener('click', open); pins.push(pin);
-        row.onclick = () => { map.panTo(pos); map.setZoom(18); open(); };
+        row.onclick = () => { go(pos, 18); open(); };
         return row;
       }));
-    } catch (e) { console.warn(e); if (id === asked) note('Nearby search failed. Check that Places API (New) is enabled for this key.'); }
+    } catch (e) { console.warn(e); if (id === asked) {
+      const why = String(e && e.message || e);
+      note(/not been used|disabled|not enabled|SERVICE_DISABLED/i.test(why) ? 'Places API (New) is switched off in your Google Cloud project.'
+        : /blocked|API_KEY_SERVICE_BLOCKED/i.test(why) ? 'Your key is not allowed to use Places API (New).' : 'Nearby search failed.');
+      const d = document.createElement('div'); d.style.cssText = 'padding:0 14px 10px;font-size:12px;overflow-wrap:anywhere'; d.textContent = 'Google says: ' + why; el('list').append(d);
+    } }
   }
   el('chips').replaceChildren(...Object.keys(KINDS).map(k => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = k;
@@ -207,7 +214,7 @@ function init() {
         const p = placePrediction.toPlace();
         await p.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
         if (!pin) pin = new google.maps.Marker({ map });
-        pin.setPosition(p.location); map.panTo(p.location); map.setZoom(18);
+        pin.setPosition(p.location); go(p.location, 18);
         const box = document.createElement('div'), b = document.createElement('b'), d = document.createElement('div');
         b.textContent = p.displayName; d.textContent = p.formattedAddress || ''; box.append(b, d);
         info.setContent(box); info.open(map, pin);
@@ -223,6 +230,7 @@ function init() {
   document.getElementById('me').onclick = () => {
     if (!navigator.geolocation) return msg('This browser cannot share location.');
     first = true;
+    if (me) go(me, 18); else msg('Finding your location…');
     if (watch != null) navigator.geolocation.clearWatch(watch);
     watch = navigator.geolocation.watchPosition(pos => {
       msg('');
@@ -233,8 +241,8 @@ function init() {
         dot = new google.maps.Marker({ map, title: 'You are here', icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
       }
       dot.setPosition(at); ring.setCenter(at); ring.setRadius(pos.coords.accuracy);
-      if (first) { first = false; map.panTo(at); map.setZoom(17); if (!document.getElementById('nearby').hidden) refreshNearby(); }
-    }, e => msg(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings.' : 'Could not get your location. Try again.'), { enableHighAccuracy: true, timeout: 15000 });
+      if (first) { first = false; go(at, 18); if (!document.getElementById('nearby').hidden) refreshNearby(); }
+    }, e => (me && e.code !== 1) ? msg('') : msg(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings.' : 'Could not get your location. Try again.'), { enableHighAccuracy: true, timeout: 15000 });
   };
 }
 </script>
