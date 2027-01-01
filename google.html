@@ -11,8 +11,14 @@ body{font:14px/1.5 system-ui,sans-serif;color:#202124}
 #search{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 24px));z-index:2}
 #search gmp-place-autocomplete{width:100%;color-scheme:light;background:#fff;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .btn{position:fixed;z-index:2;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);font:600 14px system-ui,sans-serif;color:#202124;cursor:pointer}
-#me{left:12px;bottom:32px}
-#dsr{left:148px;bottom:32px}
+.btns{position:fixed;left:12px;bottom:32px;z-index:2;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 80px)}
+.btns .btn{position:static}
+#align{position:fixed;left:12px;bottom:32px;z-index:3;background:#fff;border-radius:16px;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:10px;width:228px}
+#align[hidden]{display:none}
+#align select{width:100%;min-height:40px;font:inherit;margin-bottom:8px}
+#align .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#align button{min-height:44px;border:1px solid #dadce0;border-radius:10px;background:#f8f9fa;font:600 16px system-ui,sans-serif;color:#202124}
+#align textarea{width:100%;box-sizing:border-box;margin-top:8px;font-size:11px}
 #msg{position:fixed;left:12px;right:12px;top:72px;z-index:3;background:#202124;color:#fff;padding:10px 14px;border-radius:8px}
 #msg[hidden]{display:none}
 </style>
@@ -20,16 +26,49 @@ body{font:14px/1.5 system-ui,sans-serif;color:#202124}
 <body>
 <div id="map"></div>
 <div id="search"></div>
-<button class="btn" id="me" type="button">My location</button>
-<button class="btn" id="dsr" type="button">DSR Greenz</button>
+<div class="btns"><button class="btn" id="me" type="button">My location</button><button class="btn" id="dsr" type="button">DSR Greenz</button><button class="btn" id="gate" type="button">Gate</button><button class="btn" id="al" type="button">Align</button></div>
+<div id="align" hidden>
+  <select id="what" aria-label="What to move"></select>
+  <div class="g">
+    <button data-n="0,0,1,1" aria-label="Turn left">⟲</button><button data-n="0,1,0,1" aria-label="Move north">↑</button><button data-n="0,0,-1,1" aria-label="Turn right">⟳</button>
+    <button data-n="-1,0,0,1" aria-label="Move west">←</button><button id="step" aria-label="Step size">1 m</button><button data-n="1,0,0,1" aria-label="Move east">→</button>
+    <button data-n="0,0,0,0.98" aria-label="Smaller">−</button><button data-n="0,-1,0,1" aria-label="Move south">↓</button><button data-n="0,0,0,1.0204" aria-label="Bigger">+</button>
+    <button id="undo">Reset</button><button id="copy">Copy</button><button id="done">Done</button>
+  </div>
+  <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
+</div>
 <div id="msg" role="status" hidden></div>
-<script src="dsr3d.js?v=1798826166"></script>
+<script src="dsr3d.js?v=1798826492"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
 const DSR = { lat: 12.89633, lng: 77.69609 };
 const msg = t => { const m = document.getElementById('msg'); m.textContent = t; m.hidden = !t; };
 window.gm_authFailure = () => msg('Google rejected the map key. Check the website restriction and that Maps JavaScript API is enabled.');
+
+function wireAlign(map, dsr) {
+  const el = id => document.getElementById(id), panel = el('align'), what = el('what'), vals = el('vals');
+  what.innerHTML = dsr.names.map(n => `<option value="${n}">${n === 'All' ? 'Everything together' : n === 'Gate' ? 'Entrance gate' : 'Tower ' + n}</option>`).join('');
+  let step = 1;
+  el('step').onclick = () => { step = step === 1 ? 5 : step === 5 ? 0.25 : 1; el('step').textContent = step + ' m'; };
+  panel.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+    const [e, n, t, s] = b.dataset.n.split(',').map(Number);
+    dsr.nudge(what.value, e * step, n * step, t * step, s); vals.hidden = true;
+  });
+  el('undo').onclick = () => { dsr.reset(what.value); vals.hidden = true; };
+  el('copy').onclick = () => {
+    vals.value = dsr.values(); vals.hidden = false; vals.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(vals.value).then(() => msg('Copied. Paste it into the chat.'), () => msg('Select the text in the box and copy it.'));
+  };
+  const open = on => {
+    panel.hidden = !on; document.querySelector('.btns').style.display = on ? 'none' : ''; msg('');
+    // top view over satellite imagery, so roofs can be matched
+    if (on) { map.setMapTypeId('hybrid'); map.moveCamera({ center: DSR, zoom: 18, tilt: 0, heading: 0 }); }
+    else { map.setMapTypeId('roadmap'); map.moveCamera({ tilt: 60, heading: 20 }); }
+  };
+  el('al').onclick = () => open(panel.hidden);
+  el('done').onclick = () => open(false);
+}
 
 function init() {
   const map = new google.maps.Map(document.getElementById('map'), {
@@ -39,11 +78,14 @@ function init() {
   });
   const info = new google.maps.InfoWindow();
   import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
-    .then(THREE => addDsrTowers(map, THREE))
+    .then(THREE => wireAlign(map, addDsrTowers(map, THREE)))
     .catch(e => { console.warn(e); msg('The 3D towers could not load: ' + e.message); });
   const home = new google.maps.Marker({ map, position: DSR, title: 'DSR Highland Greenz' });
   home.addListener('click', () => { info.setContent('<b>DSR Highland Greenz</b><br>Flat listings coming here.'); info.open(map, home); });
   document.getElementById('dsr').onclick = () => { map.panTo(DSR); map.setZoom(18); };
+
+  document.getElementById('gate').onclick = () => map.moveCamera({ center: { lat: 12.89628, lng: 77.69472 }, zoom: 19.6, tilt: 67, heading: 119 });
+  document.getElementById('al').onclick = () => msg('The 3D model is still loading.');
 
   // search (Places API (New))
   try {

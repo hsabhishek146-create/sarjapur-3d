@@ -1,7 +1,12 @@
-// DSR Highland Greenz towers on the Google map. Footprints from OpenStreetMap, design from a resident's photo (approximate).
+// DSR Highland Greenz on the Google map: towers (footprints from OpenStreetMap, design from a resident's photo)
+// and the entrance (from a resident's photo). All approximate. Units are metres, x east, z south of ORIGIN.
+const DSR_NAMES = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'C3', 'D'];
+// Nudges made with the Align tool and then saved here: { name: [east m, north m, turn deg, size] }
+const DSR_ALIGN = {};
 function addDsrTowers(map, THREE) {
   const ORIGIN = { lat: 12.8963283, lng: 77.6960855 };
-  const TOWERS = [[[-71.69,61.05],[-82.54,83.19],[-42.94,104.19],[-30.2,81.69]],[[-21.28,87.2],[-33.07,108.92],[8.11,129.93],[18.53,107.69]],[[-35.32,-12.8],[-46.36,11.22],[-5.49,30.51],[7.26,7.31]],[[14.68,14.74],[5.55,34.02],[67.99,64.22],[78.26,45.55]],[[-35.77,-100.51],[-47.33,-77.64],[-7.08,-58.77],[4.9,-80.49]],[[-10.36,-59.01],[-21.7,-36.47],[18.63,-16.44],[29.54,-39.91]],[[38.63,-31.72],[29.49,-12.07],[90.52,18.4],[98.42,-0.92]],[[-21.95,-134.68],[-30.82,-117.74],[12.31,-96.74],[21.09,-113.93]]]; // metres east and south of ORIGIN
+  const TOWERS = [[[-71.69,61.05],[-82.54,83.19],[-42.94,104.19],[-30.2,81.69]],[[-21.28,87.2],[-33.07,108.92],[8.11,129.93],[18.53,107.69]],[[-35.32,-12.8],[-46.36,11.22],[-5.49,30.51],[7.26,7.31]],[[14.68,14.74],[5.55,34.02],[67.99,64.22],[78.26,45.55]],[[-35.77,-100.51],[-47.33,-77.64],[-7.08,-58.77],[4.9,-80.49]],[[-10.36,-59.01],[-21.7,-36.47],[18.63,-16.44],[29.54,-39.91]],[[38.63,-31.72],[29.49,-12.07],[90.52,18.4],[98.42,-0.92]],[[-21.95,-134.68],[-30.82,-117.74],[12.31,-96.74],[21.09,-113.93]]];
+  const KX = 111320 * Math.cos(ORIGIN.lat * Math.PI / 180), KY = 110540;
   const parts3={},place=new THREE.Matrix4();
   const dsrTower=(g,cx,cz)=>{
    let best=0,ux=1,uz=0;g.forEach(([x,z],i)=>{const [a,b]=g[(i+1)%g.length],l=Math.hypot(a-x,b-z);if(l>best){best=l;ux=(a-x)/l;uz=(b-z)/l}});
@@ -47,16 +52,99 @@ function addDsrTowers(map, THREE) {
    mirrored(width,front[n-1],1,(front[n-1]-back)/17,()=>sideWall(0,0));
    mirrored(0,front[0],-1,(front[0]-back)/17,()=>sideWall(0,0));
    return TOP+5};
-  for (const g of TOWERS) dsrTower(g, g.reduce((s, p) => s + p[0], 0) / g.length, g.reduce((s, p) => s + p[1], 0) / g.length);
-  const model = new THREE.Group();
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  for (const { c, list } of Object.values(parts3)) {
-    const m = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: c }), list.length);
-    list.forEach((mat, i) => m.setMatrixAt(i, mat));
-    m.frustumCulled = false;
-    model.add(m);
-  }
+  const mats = {}, M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const model = new THREE.Group(), all = new THREE.Group(), items = {};
   model.rotation.x = Math.PI / 2; // our y is up; on the map z is up and y is north
+  model.add(all);
+  const item = (name, cx, cz) => {
+    const g = new THREE.Group(), inner = new THREE.Group();
+    inner.position.set(-cx, 0, -cz); g.add(inner); all.add(g);
+    items[name] = { g, inner, cx, cz };
+    return inner;
+  };
+  TOWERS.forEach((t, i) => {
+    const cx = t.reduce((a, p) => a + p[0], 0) / t.length, cz = t.reduce((a, p) => a + p[1], 0) / t.length;
+    for (const k in parts3) delete parts3[k];
+    dsrTower(t, cx, cz);
+    const inner = item(DSR_NAMES[i], cx, cz);
+    for (const { c, list } of Object.values(parts3)) {
+      const m = new THREE.InstancedMesh(unit, M(c), list.length);
+      list.forEach((mat, j) => m.setMatrixAt(j, mat));
+      m.frustumCulled = false;
+      inner.add(m);
+    }
+  });
+
+  // ---- entrance ----
+  {
+    const Q = (e, n) => [(77.6962 + e / 108500 - ORIGIN.lng) * KX, -(12.8964 + n / 110600 - ORIGIN.lat) * KY];
+    const [gx, gz] = Q(-163, -13);
+    const scene = item('Gate', gx, gz);
+    let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const box = (x, y, z, w, h, d, mat, turn = 0) => { const m = new THREE.Mesh(unit, mat); m.position.set(x, y, z); m.scale.set(w, h, d); m.rotation.y = turn; scene.add(m); return m; };
+    const disc = new THREE.CylinderGeometry(1, 1, 1, 24), leaf = new THREE.IcosahedronGeometry(1, 0);
+    const ball = (x, y, z, r, c) => { const m = new THREE.Mesh(leaf, M(c)); m.position.set(x, y, z); m.scale.setScalar(r); scene.add(m); };
+    const bush = (x, z, r, c) => ball(x, r * .7, z, r, c);
+    const tree = (x, z, c, r = 2) => { box(x, 1.6, z, .35, 3.2, .35, M(0x6b5240)); for (let i = 0; i < 7; i++) ball(x + (rnd() - .5) * r * 1.5, 3.2 + rnd() * r, z + (rnd() - .5) * r * 1.5, r * (.45 + rnd() * .3), c); };
+    const frame = (e0, n0, de, dn) => {
+      const l = Math.hypot(de, dn); de /= l; dn /= l;
+      const at = (u, v) => Q(e0 + de * u - dn * v, n0 + dn * u + de * v), o = at(0, 0), p = at(10, 0), turn = -Math.atan2(p[1] - o[1], p[0] - o[0]);
+      const bx = (u, v, y, w, h, d, c) => { const [x, z] = at(u, v); return box(x, y, z, w, h, d, M(c), turn); };
+      return { at, bx,
+        area: (u0, u1, v0, v1, y, c) => bx((u0 + u1) / 2, (v0 + v1) / 2, y - .02, u1 - u0, .04, v1 - v0, c),
+        disc: (u, v, y, r, h, c) => { const [x, z] = at(u, v), m = new THREE.Mesh(disc, M(c)); m.position.set(x, y, z); m.scale.set(r, h, r); scene.add(m); } };
+    };
+   // entrance, modelled on a resident's photo taken from the road: u runs into the compound, v to the north
+   const E=frame(-163,-13,.87,-.49),DARK=0x2b2d31,STONE=0xb9a489;
+   const sign=(text,u,v,y,w,h,fg,bg)=>{const c=document.createElement("canvas");c.width=1024;c.height=Math.round(1024*h/w);const g=c.getContext("2d");if(bg){g.fillStyle=bg;g.fillRect(0,0,c.width,c.height)}
+    g.font="bold "+Math.round(c.height*.66)+"px system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle=fg;g.fillText(text,c.width/2,c.height*.54,c.width*.94);
+    const tx=new THREE.CanvasTexture(c);tx.anisotropy=8;tx.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide}));
+    const [x,z]=E.at(u,v),o=E.at(0,0),p=E.at(1,0);m.position.set(x,y,z);m.rotation.y=Math.atan2(o[0]-p[0],o[1]-p[1]);scene.add(m)};
+   // paved forecourt and driveway
+   E.area(-13,13,-31,13,.24,0x9d9a93);for(let u=-12;u<13;u+=2)E.bx(u,-9,.28,.12,.02,44,0x86837d);for(let v=-29;v<13;v+=2)E.bx(0,v,.28,26,.02,.12,0x86837d);
+   // long flat dark canopy with the name on its front edge
+   E.bx(3,-2,7.6,7,1.1,29,DARK,true);E.bx(3,-2,8.25,7.4,.2,29.4,0x3b3e43);
+   sign("DSR",-.7,0,9.35,6,2,"#c3202f","#f4f1ec");
+   // central gatehouse pillar: stone, dark glazing, round crest and lettering strip
+   E.bx(3,0,3.6,4,7.1,6,STONE,true);E.bx(.93,1.2,3.3,.15,5.4,2.4,0x1f262d);E.bx(.93,-1.6,3.3,.15,5.4,.5,0xcfc6b4);
+   for(let y=1;y<6;y+=.55)E.bx(.83,-1.6,y,.08,.3,.3,0x6e6455);
+   E.disc(.8,.6,6.3,.01,.01,0xffffff);{const [x,z]=E.at(.86,.6),o=E.at(0,0),p=E.at(1,0),m=new THREE.Mesh(new THREE.CircleGeometry(.75,24),M(0x2f6b4f));m.position.set(x,6.35,z);m.rotation.y=Math.atan2(o[0]-p[0],o[1]-p[1]);scene.add(m)}
+   E.bx(.7,2.4,1.7,.2,1,1.8,0x1d5fb8);E.bx(.7,-2.2,1.6,.2,.9,1.8,0xf2f2ee);
+   // entry lane on the left of the pillar, with boom barriers, cones and guards
+   E.bx(3,12,3.6,3,7,1.2,STONE,true);
+   for(const v of[3.6,10.8]){E.bx(4,v,.8,.4,1.4,.4,0x333333,true)}
+   for(let k=0;k<6;k++)E.bx(4,4.2+k*1.05,1.35,.14,.14,1.05,k%2?0xf4f4f2:0xd8392f);
+   for(const [u,v] of[[0,4],[1,4.6]]){E.disc(u,v,.55,.22,.7,0xe8641f)}
+   for(const [u,v] of[[1.5,5.5],[2.5,10.5]]){E.bx(u,v,.9,.3,1.3,.45,0x2d3445,true);E.bx(u,v,1.75,.35,.45,.55,0xf08a1d);E.bx(u,v,2.2,.3,.35,.3,0x9b6b52)}
+   // louvred block to the right of the pillar
+   E.bx(5,-9.5,3.6,4,7,11,0x3a3c40,true);for(let y=2.6;y<6.6;y+=.5)E.bx(2.8,-9.5,y,.35,.14,11.4,0xd5d2cb);
+   E.bx(2.95,-9.5,1.2,.1,2.2,9,0x171a1e);
+   // grey stone name wall with planting
+   E.bx(2,-23,2.1,.8,3,15,0x7d7f7c,true);for(let y=1;y<3.6;y+=.65)E.bx(1.58,-23,y,.05,.05,15,0x6a6c69);
+   sign("HIGHLAND GREENZ",1.5,-23,2.3,11,1.2,"#ffffff","#24262a");
+   for(let v=-30;v<-15;v+=1.1)bush(...E.at(.9,v),.6+rnd()*.3,0x3f8236);
+   // planter island in the forecourt and the trees at either side
+   E.disc(-6,-7,.55,3,.5,0x8d857a);E.disc(-6,-7,.85,2.6,.2,0x6b5a45);for(let i=0;i<22;i++)bush(...E.at(-6+(rnd()-.5)*4,-7+(rnd()-.5)*4),.45+rnd()*.3,i%2?0x3f8236:0x6cb04a);
+   for(const [u,v] of[[4,-17],[5,-22],[3,-29],[-6,14],[1,15],[7,15]])tree(...E.at(u,v),0x3f8236,2.4);
+   // the dark upper floors of the clubhouse seen behind the gate
+   const H=frame(-142,-33,.86,-.5);for(const u of[-7,0,7])for(const v of[-4,4])H.bx(u,v,11,.3,3.6,.3,0x55585e,true);
+   H.bx(0,0,4.7,14,9.4,9,0xd9d2c5);H.bx(0,0,10.2,14,1.6,9,0x34383f,true);H.bx(0,0,13,17,.7,12,DARK,true);
+
+  }
+
+  // ---- nudging (Align tool) ----
+  const state = {};
+  const apply = name => {
+    const [e, n, turn, size] = state[name] || [0, 0, 0, 1];
+    if (name === 'All') { all.position.set(e, 0, -n); all.rotation.y = turn * Math.PI / 180; all.scale.set(size, 1, size); return; }
+    const t = items[name];
+    t.g.position.set(t.cx + e, 0, t.cz - n); t.g.rotation.y = turn * Math.PI / 180; t.g.scale.set(size, 1, size);
+  };
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('dsrAlign')) || {}; } catch (err) { }
+  for (const name of ['All', ...Object.keys(items)]) { state[name] = [...(saved[name] || DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); }
+
   let renderer, scene, camera;
   const overlay = new google.maps.WebGLOverlayView();
   overlay.onAdd = () => {
@@ -79,5 +167,13 @@ function addDsrTowers(map, THREE) {
   };
   overlay.onContextLost = () => { if (renderer) renderer.dispose(); renderer = null; };
   overlay.setMap(map);
-  return ORIGIN;
+
+  const save = () => { try { localStorage.setItem('dsrAlign', JSON.stringify(state)); } catch (err) { } };
+  const round = v => Math.round(v * 1000) / 1000;
+  return {
+    names: ['All', ...Object.keys(items)],
+    nudge(name, e, n, turn, size) { const s = state[name]; s[0] = round(s[0] + e); s[1] = round(s[1] + n); s[2] = round(s[2] + turn); s[3] = round(s[3] * size); apply(name); save(); overlay.requestRedraw(); },
+    reset(name) { state[name] = [...(DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); save(); overlay.requestRedraw(); },
+    values: () => JSON.stringify(Object.fromEntries(Object.entries(state).filter(([, s]) => s[0] || s[1] || s[2] || s[3] !== 1)))
+  };
 }
