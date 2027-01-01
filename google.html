@@ -23,20 +23,23 @@ body{font:14px/1.5 system-ui,sans-serif;color:#202124}
 <button class="btn" id="me" type="button">My location</button>
 <button class="btn" id="dsr" type="button">DSR Greenz</button>
 <div id="msg" role="status" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="dsr3d.js?v=1798825863"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
-const MAP_ID = ''; // vector Map ID goes here
-const DSR = { lat: 12.89628, lng: 77.69586 };
+const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
+const DSR = { lat: 12.89633, lng: 77.69609 };
 const msg = t => { const m = document.getElementById('msg'); m.textContent = t; m.hidden = !t; };
 window.gm_authFailure = () => msg('Google rejected the map key. Check the website restriction and that Maps JavaScript API is enabled.');
 
 function init() {
   const map = new google.maps.Map(document.getElementById('map'), {
-    center: DSR, zoom: 17, tilt: 45, gestureHandling: 'greedy',
+    center: DSR, zoom: 17.8, tilt: 60, heading: 20, gestureHandling: 'greedy',
     fullscreenControl: false, mapTypeControlOptions: { position: google.maps.ControlPosition.RIGHT_BOTTOM },
     ...(MAP_ID ? { mapId: MAP_ID } : {})
   });
   const info = new google.maps.InfoWindow();
+  try { addDsrTowers(map); } catch (e) { console.warn(e); msg('The 3D towers could not load.'); }
   const home = new google.maps.Marker({ map, position: DSR, title: 'DSR Highland Greenz' });
   home.addListener('click', () => { info.setContent('<b>DSR Highland Greenz</b><br>Flat listings coming here.'); info.open(map, home); });
   document.getElementById('dsr').onclick = () => { map.panTo(DSR); map.setZoom(18); };
