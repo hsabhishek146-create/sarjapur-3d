@@ -174,6 +174,7 @@ function addDsrTowers(map, THREE) {
     names: ['All', ...Object.keys(items)],
     nudge(name, e, n, turn, size) { const s = state[name]; s[0] = round(s[0] + e); s[1] = round(s[1] + n); s[2] = round(s[2] + turn); s[3] = round(s[3] * size); apply(name); save(); overlay.requestRedraw(); },
     reset(name) { state[name] = [...(DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); save(); overlay.requestRedraw(); },
+    show(on) { model.visible = on; overlay.requestRedraw(); },
     values: () => JSON.stringify(Object.fromEntries(Object.entries(state).filter(([, s]) => s[0] || s[1] || s[2] || s[3] !== 1)))
   };
 }
