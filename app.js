@@ -209,11 +209,26 @@ let ready = new Promise(r => map.on('load', r)).then(async () => {
       paint: { 'fill-extrusion-color': '#FBFAF6', 'fill-extrusion-height': ['max', ['coalesce', ['get', 'render_height'], 0], 4], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, 0.95], 'fill-extrusion-vertical-gradient': true } }, lbl);
     map.setLight({ anchor: 'map', position: [1.4, 200, 35], intensity: 0.35, color: '#ffffff' });
+    addGob();
   } catch (e) {
     console.warn('Base map unavailable', e);
   }
   map.on('idle', harvestSoon);
 });
+
+// ---------- extra building outlines: Google Open Buildings (CC BY 4.0 / ODbL), heights estimated ----------
+const GOB_URL = 'https://data.source.coop/cholmes/google-open-buildings/google-open-buildings.pmtiles';
+const GOB_H = ['step', ['to-number', ['coalesce', ['get', 'area_in_meters'], ['get', 'area'], 0]], 6, 120, 9, 400, 15, 900, 30];
+function addGob() {
+  try {
+    if (!self.pmtiles) return;
+    if (!addGob.p) { addGob.p = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', addGob.p.tile); }
+    map.addSource('gob', { type: 'vector', url: 'pmtiles://' + GOB_URL, attribution: 'Buildings: <a href="https://sites.research.google/open-buildings/" target="_blank" rel="noopener">Google Open Buildings</a>' });
+    map.addLayer({ id: 'gob-3d', type: 'fill-extrusion', source: 'gob', 'source-layer': 'buildings', minzoom: 14,
+      paint: { 'fill-extrusion-color': '#F4F1EA', 'fill-extrusion-height': GOB_H, 'fill-extrusion-base': 0,
+        'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.6, 0.92], 'fill-extrusion-vertical-gradient': true } }, 'bld-base');
+  } catch (e) { console.warn('Extra buildings unavailable', e); }
+}
 
 // Recolour the base map's own layers into the paper palette
 function paper(st) {
@@ -325,7 +340,8 @@ function pick(f) {
   const add = (k, v) => { if (v != null && v !== '') rows.push(`<dt>${k}</dt><dd>${esc(v)}</dd>`); };
   let html;
   if (p._k === 'building') {
-    add('Floors', p._est ? `${p._lv} (estimated, not in OpenStreetMap yet)` : p._lv);
+    add('Floors', p._gob ? `${p._lv} (estimated from the outline size)` : p._est ? `${p._lv} (estimated, not in OpenStreetMap yet)` : p._lv);
+    if (p._gob) add('Outline', 'Google Open Buildings');
     add('Height', `${Math.round(p._h)} m${p._est || p.height == null ? ' (from floors)' : ''}`);
     add('Block or number', p.ref || p['addr:housenumber'] || p['addr:unit']);
     add('Address', addr);
@@ -360,10 +376,22 @@ map.on('click', e => {
   if (pickMe) { pickMe = false; map.getCanvas().style.cursor = ''; setMe([e.lngLat.lng, e.lngLat.lat], null, 'where you tapped'); return; }
   const baseHit = map.getLayer('bld-base') && !(map.getLayer('u-bld') && map.queryRenderedFeatures(e.point, { layers: ['u-bld'] }).length) ? map.queryRenderedFeatures(e.point, { layers: ['bld-base'] })[0] : null;
   if (baseHit) { const f = liveFor(baseHit); if (f) { pick(f); return; } }
+  const gobHit = !baseHit && map.getLayer('gob-3d') && map.getLayoutProperty('gob-3d', 'visibility') !== 'none' && !(map.getLayer('u-bld') && map.queryRenderedFeatures(e.point, { layers: ['u-bld'] }).length) ? map.queryRenderedFeatures(e.point, { layers: ['gob-3d'] })[0] : null;
+  if (gobHit) { const f = gobFor(gobHit); if (f) { pick(f); return; } }
   if (!map.getLayer('u-bld')) { if (ME) nearList(); else closePanel(); return; }
   const hit = map.queryRenderedFeatures(e.point, { layers: ['u-bld'] })[0] || map.queryRenderedFeatures(e.point, { layers: ['u-area', 'u-green'] }).find(f => f.properties.name);
   if (hit && byId.get(hit.properties._id)) pick(byId.get(hit.properties._id)); else if (ME) nearList(); else closePanel();
 });
+function gobFor(bf) {
+  const b = bbox(bf.geometry), k = 'g' + ((b[0] + b[2]) / 2).toFixed(5) + ',' + ((b[1] + b[3]) / 2).toFixed(5);
+  if (!live.has(k)) {
+    const a = num(bf.properties && (bf.properties.area_in_meters ?? bf.properties.area)) || 0;
+    const h = a >= 900 ? 30 : a >= 400 ? 15 : a >= 120 ? 9 : 6;
+    live.set(k, { n: 1, f: { type: 'Feature', properties: { _k: 'building', _id: 'live/' + k, building: 'yes', _live: 1, _gob: 1, 'building:levels': String(Math.max(1, Math.round(h / 3.2))) }, geometry: bf.geometry } });
+    refresh();
+  }
+  return byId.get('live/' + k) || null;
+}
 // Find (or make) our record for a base-map building that was tapped
 function liveFor(bf) {
   const key = () => { if (bf.id != null) return 'b' + bf.id; const b = bbox(bf.geometry); return 'c' + ((b[0] + b[2]) / 2).toFixed(5) + ',' + ((b[1] + b[3]) / 2).toFixed(5); };
@@ -380,7 +408,7 @@ function liveFor(bf) {
 }
 const tip = $('tip');
 map.on('mousemove', e => {
-  const L = ['u-bld', 'bld-base'].filter(id => map.getLayer(id));
+  const L = ['u-bld', 'bld-base', 'gob-3d'].filter(id => map.getLayer(id));
   if (!L.length) return;
   const f = map.queryRenderedFeatures(e.point, { layers: L })[0];
   map.getCanvas().style.cursor = f ? 'pointer' : '';
@@ -403,6 +431,11 @@ $('bList').onclick = () => {
   if (map.getLayer('u-bld')) recolor();
 };
 $('bHome').onclick = () => { sheet(false); HOME && goTo(HOME); };
+$('bGob').onclick = () => {
+  const on = !$('bGob').classList.contains('on');
+  $('bGob').classList.toggle('on', on); $('bGob').setAttribute('aria-pressed', on);
+  if (map.getLayer('gob-3d')) map.setLayoutProperty('gob-3d', 'visibility', on ? 'visible' : 'none');
+};
 const sheet = open => { $('sheet').hidden = !open; $('bLayers').classList.toggle('on', open); $('bLayers').setAttribute('aria-expanded', open); };
 $('bLayers').onclick = () => sheet($('sheet').hidden);
 addEventListener('keydown', e => { if (e.key === 'Escape') { sheet(false); $('results').hidden = true; } });
