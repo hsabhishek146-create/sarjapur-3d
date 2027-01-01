@@ -3,83 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="only light">
 <title>Sarjapur map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-:root{--panel:#FBFAF6;--ink:#2A2B2E;--mute:#7E796E;--line:#DDD7CA;--acc:#3E5C7A;--soft:#EEEAE0;--k:var(--acc);color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--panel:#1F1E1B;--ink:#ECE9E1;--mute:#A8A397;--line:#45423B;--acc:#9DBCE0;--soft:#35332D;--mix:75%}#me.on{color:#14202E}}
+:root{color-scheme:only light;--panel:#fff;--ink:#1D2329;--mute:#5D6670;--line:#E2E6EA;--soft:#F1F4F7;--acc:#1A66D0;--tint:#E4EEFC;--sale:#B4552A;--rent:#2F5F96;--k:var(--acc);--shade:0 1px 2px rgba(20,30,40,.14),0 6px 20px rgba(20,30,40,.16)}
 *{box-sizing:border-box;min-width:0}
 html,body,#map{height:100%;margin:0}
-body{font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);overflow:hidden}
+body{font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:#fff;overflow:hidden}
 button,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:12px}
-button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
 #search{position:fixed;top:12px;right:12px;width:min(400px,calc(100% - 24px));z-index:7}
-#search gmp-place-autocomplete{width:100%;color-scheme:light dark;background:var(--panel);border:1px solid var(--line);border-radius:24px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-#dock{position:fixed;right:12px;bottom:28px;z-index:5;display:flex;gap:4px;padding:6px;border-radius:30px;background:var(--panel);border:1px solid var(--line);box-shadow:0 3px 12px rgba(0,0,0,.22);white-space:nowrap}
-#dock button{border:0;background:transparent;border-radius:24px;min-height:48px;padding:0 16px;display:flex;align-items:center;gap:8px;font-size:14px}
-#dock button.on{background:var(--soft)}
+#search gmp-place-autocomplete{width:100%;color-scheme:light;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shade)}
+#dock{position:fixed;right:12px;bottom:28px;z-index:5;display:flex;gap:2px;padding:6px;border-radius:30px;background:var(--panel);box-shadow:var(--shade);white-space:nowrap}
+#dock button{border:0;background:transparent;border-radius:24px;min-height:48px;padding:0 15px;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:500}
+#dock button.on{background:var(--tint);color:var(--acc)}
 #dock #bSearch{width:48px;padding:0;justify-content:center}
-@media(max-width:420px){#dock{gap:2px}#dock button{padding:0 11px;gap:6px}}
-@media(min-width:701px){body:has(.sheet:not([hidden])) #me{right:424px;bottom:28px}}
-#bNear{color:color-mix(in srgb,var(--k) var(--mix,100%),#fff);font-weight:600}
-.tag{position:absolute;transform:translate(-50%,-100%);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:600 14px/1.35 Inter,system-ui,sans-serif;width:max-content;max-width:240px;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.3)}
-.tag small,.tag div{font-weight:400;font-size:12px;color:var(--mute);display:block}
-#me{position:fixed;right:12px;bottom:100px;z-index:4;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;padding:0;box-shadow:0 3px 10px rgba(0,0,0,.25);color:var(--acc)}
-@media(max-width:700px){body:has(.sheet:not([hidden])) #me{bottom:auto;top:72px}}
-#me.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-.sheet{position:fixed;right:12px;bottom:96px;z-index:6;width:min(400px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:8px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;border-radius:14px;min-height:52px;padding:4px 14px;text-align:left;background:transparent;line-height:1.3}
-.row small{display:block;color:var(--mute);font-size:12px}
-.sw{flex:none;width:40px;height:24px;border-radius:12px;background:var(--line);position:relative}
-.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
-.on .sw{background:var(--acc)}.on .sw::after{left:19px}
-#nearby{max-height:48%;display:flex;flex-direction:column}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;flex:none}
-.chips button{flex:none;padding:0 14px;border-radius:22px;font-size:14px}
-.chips button{display:flex;align-items:center;gap:7px}
-.chips button::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+#dock #bNear{color:var(--k)}
+#dock #bNear.on{background:color-mix(in srgb,var(--k) 12%,#fff)}
+@media(max-width:420px){#dock button{padding:0 11px;gap:6px}}
+#me{position:fixed;right:12px;bottom:100px;z-index:4;width:52px;height:52px;border:0;border-radius:50%;display:grid;place-items:center;padding:0;box-shadow:var(--shade)}
+#me.on{color:var(--acc)}
+@media(max-width:700px){body:has(.sheet:not([hidden])) #me{bottom:auto;top:12px}}
+@media(min-width:701px){body:has(.sheet:not([hidden])) #me{right:424px;bottom:32px}}
+.sheet{position:fixed;right:12px;bottom:98px;z-index:6;width:min(400px,calc(100% - 24px));max-height:50%;display:flex;flex-direction:column;background:var(--panel);border-radius:22px;box-shadow:var(--shade);padding:10px}
+@media(min-width:701px){.sheet{max-height:min(520px,calc(100% - 120px))}}
+.fhead{display:flex;align-items:center;gap:8px;padding:0 0 8px 8px;flex:none}
+.ftitle{flex:1;line-height:1.3}.ftitle b{font-size:18px;display:block;letter-spacing:-.01em}.ftitle small{color:var(--mute);font-size:13px}
+.ftitle .sale{color:var(--sale);font-weight:600}.ftitle .rent{color:var(--rent);font-weight:600}
+.fx{flex:none;width:44px;padding:0;border:0;background:var(--soft);border-radius:50%;display:grid;place-items:center}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;flex:none;border:0;border-radius:12px;min-height:56px;padding:6px 10px;text-align:left;background:transparent;line-height:1.35;font-weight:500}
+button.row:active,.row.on.pick{background:var(--soft)}
+.row small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.sw{flex:none;width:44px;height:26px;border-radius:13px;background:#C3CAD2;position:relative}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.on .sw{background:var(--acc)}.on .sw::after{left:21px}
+.chips{display:flex;gap:5px;overflow-x:auto;padding:0 0 8px;flex:none;scrollbar-width:none}
+.chips button{flex:none;display:flex;align-items:center;gap:6px;min-height:42px;padding:0 10px;border-radius:21px;font-size:13px;font-weight:500}
+.chips button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
 .chips button.on{background:var(--c);border-color:var(--c);color:#fff}
 .chips button.on::before{background:#fff}
-#from{font-size:12px;color:var(--mute);padding:0 8px 4px}
-#list{overflow:auto}
-#list .row{border-bottom:1px solid var(--soft);border-radius:0}
+#list,.fbody{overflow:auto}
+#list .row+.row,.fbody .row+.row{border-top:1px solid var(--line);border-radius:0}
 #list .row.on{background:var(--soft)}
-#list em{font-style:normal;font-size:13px;color:var(--mute);flex:none}
-#align{position:fixed;left:12px;bottom:32px;z-index:7;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:10px;width:228px}
+#list em{font-style:normal;font-size:13px;color:var(--mute);flex:none;font-weight:400}
+.filters{display:flex;gap:6px;flex:none;padding-bottom:8px}
+.filters select{flex:1;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0 6px;font-size:14px;font-weight:500}
+.filters select{appearance:none;padding:0 20px 0 11px;text-overflow:ellipsis;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%235D6670' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 8px center}
+@media(max-width:420px){.filters{gap:5px}.filters select{font-size:13px;padding:0 18px 0 8px;background-position:right 6px center}.filters .seg button{padding:0 8px;font-size:13px}}
+.seg{display:flex;flex:none;background:var(--soft);border-radius:12px;padding:3px}
+.seg button{min-height:38px;border:0;border-radius:9px;background:transparent;padding:0 11px;font-size:14px;font-weight:500}
+.seg button.on{background:var(--panel);color:var(--acc);box-shadow:0 1px 3px rgba(20,30,40,.2)}
+.fprice{flex:none;text-align:right;font-weight:700}
+.fprice small{font-weight:600}.fprice small.sale{color:var(--sale)}.fprice small.rent{color:var(--rent)}
+.bigprice{font-size:28px;font-weight:700;padding:0 8px;letter-spacing:-.02em;line-height:1.2}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:12px 8px;font-size:15px}
+.facts div{display:flex;flex-direction:column}.facts dt{color:var(--mute);font-size:13px}.facts dd{margin:0;font-weight:500}
+.fnote{margin:8px;font-size:13px;color:var(--mute)}
+.fask{display:flex;gap:8px;padding:4px 0 0}
+.ask,.call{display:grid;place-items:center;min-height:50px;padding:0 14px;border-radius:14px;font-weight:600;font-size:15px;text-decoration:none;color:var(--ink);border:1px solid var(--line)}
+.ask{flex:1;background:#0B7A4B;border-color:#0B7A4B;color:#fff}
+.tag{position:absolute;transform:translate(-50%,-100%);background:var(--panel);color:var(--ink);border-radius:12px;padding:8px 12px;font:600 14px/1.35 Inter,system-ui,sans-serif;width:max-content;max-width:240px;text-align:center;box-shadow:var(--shade)}
+.tag small,.tag div{font-weight:400;font-size:13px;color:var(--mute);display:block}
+#badges{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.badge{position:absolute;left:0;top:0;pointer-events:auto;min-height:28px;display:flex;align-items:center;gap:3px;padding:3px 4px 3px 9px;border:0;border-radius:14px;font-size:12px;line-height:1;box-shadow:var(--shade)}
+.badge::after{content:"";position:absolute;inset:-8px 0}
+.badge b{margin-right:3px}
+.badge i{font-style:normal;font-weight:700;color:#fff;min-width:20px;padding:4px 5px;border-radius:10px;text-align:center}
+.badge i.sale{background:var(--sale)}.badge i.rent{background:var(--rent)}
+.badge.on{outline:3px solid #FFB300}
+#align{position:fixed;left:12px;bottom:32px;z-index:7;background:var(--panel);border-radius:16px;box-shadow:var(--shade);padding:10px;width:228px}
 #align select{width:100%;min-height:40px;margin-bottom:8px}
 #align .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #align .g button{font-weight:600;font-size:16px;padding:0}
 #align textarea{width:100%;margin-top:8px;font-size:11px}
-#flats{max-height:59%;display:flex;flex-direction:column;--sale:#B4552A;--rent:#3E5C7A}
-@media(prefers-color-scheme:dark){#flats{--sale:#F0A27C;--rent:#9DBCE0}}
-.fhead{display:flex;align-items:center;gap:8px;padding:2px 2px 8px 8px;flex:none}
-.ftitle{flex:1;line-height:1.25}.ftitle b{font-size:17px;display:block}.ftitle small{color:var(--mute);font-size:12px}
-.sampletag{flex:none;font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;background:#FFD98A;color:#4A3200}
-.fx{flex:none;width:44px;padding:0;border:0;background:var(--soft);border-radius:50%;font-size:18px}
-.plain{padding-bottom:5px}
-.plain button{padding:0 13px;min-height:40px}
-.plain button::before{display:none}
-.plain button.on{background:var(--ink);border-color:var(--ink);color:var(--panel)}
-.plain button.none:not(.on){color:var(--mute);border-style:dashed}
-.fbody{overflow:auto}
-.fbody .row{border-bottom:1px solid var(--soft);border-radius:0}
-.fprice{flex:none;text-align:right;font-weight:600}.fprice small{font-weight:500}
-.fprice small.sale{color:var(--sale)}.fprice small.rent{color:var(--rent)}
-.bigprice{font-size:26px;font-weight:700;padding:0 8px}
-.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:8px;font-size:14px}.facts dt{color:var(--mute)}.facts dd{margin:0}
-.fnote{margin:8px;font-size:12px;color:var(--mute)}
-.fask{display:flex;gap:8px;padding:4px}
-.ask,.call{display:grid;place-items:center;min-height:48px;padding:0 14px;border-radius:14px;font-weight:600;font-size:14px;text-decoration:none;color:var(--ink);border:1px solid var(--line)}
-.ask{flex:1;background:#0B7A4B;border-color:#0B7A4B;color:#fff}
-#badges{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-.badge{position:absolute;left:0;top:0;pointer-events:auto;min-height:28px;display:flex;align-items:center;gap:4px;padding:2px 4px 2px 8px;border-radius:14px;font-size:12px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.3)}
-.badge::after{content:"";position:absolute;inset:-8px 0}
-.badge i{font-style:normal;font-weight:700;color:#fff;min-width:20px;padding:4px 5px;border-radius:10px;text-align:center}
-.badge i.sale{background:#B4552A}.badge i.rent{background:#3E5C7A}
-.badge.on{outline:3px solid #FFB300}
-#msg{position:fixed;left:12px;right:12px;top:72px;z-index:8;background:var(--ink);color:var(--panel);padding:10px 14px;border-radius:12px;overflow-wrap:anywhere}
+#msg{position:fixed;left:12px;right:12px;top:72px;z-index:8;background:var(--ink);color:#fff;padding:10px 14px;border-radius:12px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -93,9 +95,10 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <button id="b3d" type="button" class="on" aria-pressed="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><span>3D</span></button>
   <button id="bLayers" type="button" aria-expanded="false" aria-controls="layers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Layers</span></button>
 </nav>
-<div id="nearby" class="sheet" hidden><div class="chips" id="chips"></div><div id="from"></div><div id="list" aria-live="polite"></div></div>
+<div id="nearby" class="sheet" hidden><div class="fhead"><div class="ftitle"><b>Nearby</b><small id="from"></small></div><button class="fx" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="chips" id="chips"></div><div id="list" aria-live="polite"></div></div>
 <div id="flats" class="sheet" hidden></div>
 <div id="layers" class="sheet" hidden>
+  <div class="fhead"><div class="ftitle"><b>Layers</b></div><button class="fx" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <button class="row" id="bSat" type="button" aria-pressed="false"><span>Satellite view</span><i class="sw" aria-hidden="true"></i></button>
   <button class="row on" id="bTow" type="button" aria-pressed="true"><span>3D society model<small>DSR Highland Greenz towers and entrance</small></span><i class="sw" aria-hidden="true"></i></button>
   <button class="row" id="dsr" type="button"><span>Flats in DSR Highland Greenz<small>For sale and rent, sample listings</small></span></button>
@@ -113,8 +116,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
 </div>
 <div id="msg" role="status" hidden></div>
-<script src="dsr3d.js?v=1798828733"></script>
-<script src="flats.js?v=1798828733"></script>
+<script src="dsr3d.js?v=1798829252"></script>
+<script src="flats.js?v=1798829252"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
@@ -158,17 +161,18 @@ function init() {
   const halt = () => { follow = false; cancelAnimationFrame(flight); flight = 0; };
   const go = (center, zoom) => { halt(); map.moveCamera({ center, zoom }); };
   // glide to a point while zooming, the way the Maps app does
-  const fly = (to, zoom) => {
+  const fly = (to, zoom, tilt = map.getTilt() || 0, heading = map.getHeading() || 0) => {
+    const tilt0 = map.getTilt() || 0, head0 = map.getHeading() || 0, turn = ((heading - head0) % 360 + 540) % 360 - 180;
     cancelAnimationFrame(flight); flight = 0;
     const c = map.getCenter(), from = { lat: c.lat(), lng: c.lng() }, z0 = map.getZoom(), dz = zoom - z0;
     const px = Math.hypot(to.lat - from.lat, (to.lng - from.lng) * Math.cos(to.lat * Math.PI / 180)) * 256 * 2 ** Math.min(z0, zoom) / 360;
     const dip = Math.min(4, Math.max(0, Math.log2(px / Math.max(innerWidth, innerHeight)))); // far away: rise first, then come down
-    if (px > 60000 || matchMedia('(prefers-reduced-motion:reduce)').matches || (px < 1 && Math.abs(dz) < .01)) return map.moveCamera({ center: to, zoom });
+    if (px > 60000 || matchMedia('(prefers-reduced-motion:reduce)').matches || (px < 1 && Math.abs(dz) < .01 && Math.abs(tilt - tilt0) < 1)) return map.moveCamera({ center: to, zoom, tilt, heading });
     const long = Math.min(1800, 500 + Math.abs(dz) * 220 + dip * 300 + Math.min(px, 400)), t0 = performance.now();
     const step = now => {
       const t = Math.min(1, Math.max(0, (now - t0) / long)), e = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
       const f = dip || Math.abs(dz) < .01 ? e : (1 - 2 ** (-dz * e)) / (1 - 2 ** -dz); // steady movement on screen while the scale changes
-      map.moveCamera(t === 1 ? { center: to, zoom } : { center: { lat: from.lat + (to.lat - from.lat) * f, lng: from.lng + (to.lng - from.lng) * f }, zoom: z0 + dz * e - dip * Math.sin(Math.PI * e) });
+      map.moveCamera(t === 1 ? { center: to, zoom, tilt, heading } : { tilt: tilt0 + (tilt - tilt0) * e, heading: head0 + turn * e, center: { lat: from.lat + (to.lat - from.lat) * f, lng: from.lng + (to.lng - from.lng) * f }, zoom: z0 + dz * e - dip * Math.sin(Math.PI * e) });
       flight = t < 1 ? requestAnimationFrame(step) : 0;
     };
     flight = requestAnimationFrame(step);
@@ -192,7 +196,10 @@ function init() {
       scaledSize: new google.maps.Size(w, hh), anchor: new google.maps.Point(w / 2, hh) };
   };
   const home = new google.maps.Marker({ map, position: DSR, title: 'DSR Highland Greenz', icon: pinIcon('#2A2B2E') });
-  home.addListener('click', () => { flats.openTower(null); });
+  home.addListener('click', () => { flats.openTower(null); overview(); });
+  // close up, the tower labels do this job
+  const homeShown = () => home.setVisible(map.getZoom() < 16.2 || !towersOn);
+  map.addListener('zoom_changed', homeShown);
 
   document.getElementById('gate').onclick = () => map.moveCamera({ center: { lat: 12.89628, lng: 77.69472 }, zoom: 19.6, tilt: 67, heading: 119 });
   document.getElementById('al').onclick = () => msg('The 3D model is still loading.');
@@ -201,8 +208,9 @@ function init() {
   const el = id => document.getElementById(id);
   let model = null, towersOn = true;
   const flats = wireFlats({ panel: el('flats'), badges: el('badges'), msg,
+    quiet: () => !el('nearby').hidden || map.getZoom() < 16.2, // no tower labels over Nearby results or from far away
     onOpen: () => { sheet(null); asked++; clearPins(); },
-    goTo: p => { const z = Math.max(18.7, Math.min(19.5, map.getZoom())); halt(); fly(above(p, z), z); } });
+    goTo: p => { const z = innerWidth > 700 ? 18.8 : 18.3, head = map.getTilt() < 20 ? 20 : map.getHeading() || 0; halt(); fly(above(p, z, 60, head, 22), z, 60, head); } });
   const sheet = name => {
     if (flats.isOpen()) flats.close();
     for (const [s, b] of [['nearby', 'bNear'], ['layers', 'bLayers'], ['search', 'bSearch']]) {
@@ -226,9 +234,11 @@ function init() {
     flats.openTower(hit.name, hit.floor);
   });
   el('bSat').onclick = () => { const on = !el('bSat').classList.contains('on'); toggle('bSat', on); map.setMapTypeId(on ? 'hybrid' : 'roadmap'); };
-  el('bTow').onclick = () => { towersOn = !towersOn; toggle('bTow', towersOn); if (model) model.show(towersOn); };
+  el('bTow').onclick = () => { towersOn = !towersOn; toggle('bTow', towersOn); if (model) model.show(towersOn); homeShown(); };
   el('gate').addEventListener('click', () => sheet(null));
-  el('dsr').onclick = () => { flats.openTower(null); fly(above(DSR, 17.5), 17.5); };
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { const n = !el('nearby').hidden; sheet(null); if (n) { asked++; clearPins(); } });
+  el('dsr').onclick = () => { flats.openTower(null); overview(); };
+  const overview = () => { const z = innerWidth > 700 ? 17.6 : 17.2; halt(); fly(above(DSR, z, 60, 20, 20), z, 60, 20); };
 
   // nearby places (Places API (New)), searched only when asked
   const KINDS = {
@@ -239,17 +249,29 @@ function init() {
     Transit: ['bus_stop', 'bus_station', 'train_station', 'subway_station']
   };
   let shown = [], picked = null;
-  // put a point in the clear part of the map, above the open list
-  const above = (c, zoom) => {
-    const t = Math.min(map.getTilt() || 0, 60) * Math.PI / 180, a = (map.getHeading() || 0) * Math.PI / 180;
-    const m = innerHeight * .2 * 156543 * Math.cos(c.lat * Math.PI / 180) / 2 ** zoom / Math.cos(t);
-    return { lat: c.lat - m * Math.cos(a) / 110540, lng: c.lng - m * Math.sin(a) / (111320 * Math.cos(c.lat * Math.PI / 180)) };
+  // the part of the map that the open panel leaves free, in pixels
+  const clear = () => {
+    const s = [...document.querySelectorAll('.sheet')].find(x => !x.hidden), W = innerWidth, H = innerHeight;
+    if (!s) return { w: W, h: H };
+    const r = s.getBoundingClientRect();
+    return W > 700 ? { w: r.left, h: H } : { w: W, h: r.top };
   };
-  const view = (c, zoom) => go(above(c, zoom), zoom);
+  // where the camera must look for c to sit in the middle of that part (tall: metres of building to allow for)
+  const above = (c, zoom, tilt = map.getTilt() || 0, heading = map.getHeading() || 0, tall = 0) => {
+    const { w, h } = clear(), t = Math.min(tilt, 60) * Math.PI / 180, a = heading * Math.PI / 180, kx = 111320 * Math.cos(c.lat * Math.PI / 180);
+    const scale = 156543 * Math.cos(c.lat * Math.PI / 180) / 2 ** zoom, up = (innerHeight - h) / 2, left = (innerWidth - w) / 2;
+    const fwd = up / Math.max(.15, Math.cos(t) - up / (1.5 * innerHeight) * Math.sin(t)) * scale - tall * Math.tan(t);
+    const side = -left * scale * (1 + fwd / scale * Math.sin(t) / (1.5 * innerHeight));
+    return { lat: c.lat - (Math.cos(a) * fwd - Math.sin(a) * side) / 110540, lng: c.lng - (Math.sin(a) * fwd + Math.cos(a) * side) / kx };
+  };
+  const view = (c, zoom) => { const head = map.getTilt() < 20 ? 20 : map.getHeading() || 0; halt(); fly(above(c, zoom, 60, head), zoom, 60, head); };
+  // all markers at once: flat, north up, so they spread out and stay readable
   const fit = list => {
     const la = list.map(p => p.lat), ln = list.map(p => p.lng), c = { lat: (Math.min(...la) + Math.max(...la)) / 2, lng: (Math.min(...ln) + Math.max(...ln)) / 2 };
-    const r = Math.max(120, ...list.map(p => away(c, p)));
-    view(c, Math.max(13, Math.min(18, Math.log2(156543 * Math.cos(c.lat * Math.PI / 180) * Math.min(innerWidth * .8, innerHeight * .55) / (2 * r)))));
+    const { w, h } = clear(), k = Math.cos(c.lat * Math.PI / 180), dx = Math.max(150, (Math.max(...ln) - Math.min(...ln)) * 111320 * k), dy = Math.max(150, (Math.max(...la) - Math.min(...la)) * 110540);
+    const zoom = Math.max(12, Math.min(18, Math.log2(156543 * k * Math.min((w - 70) / dx, (h - 100) / dy))));
+    c.lat += 18 * 156543 * k / 2 ** zoom / 110540; // room for the height of the pins
+    halt(); fly(above(c, zoom, 0, 0), zoom, 0, 0);
   };
   let kind = 'Shops', me = null, pins = [], asked = 0;
   const cache = {};
@@ -259,7 +281,7 @@ function init() {
   async function showNearby(stay) {
     const at = me || DSR, id = ++asked, key = kind + at.lat.toFixed(3) + at.lng.toFixed(3);
     [...el('chips').children].forEach(c => c.classList.toggle('on', c.textContent === kind));
-    el('from').textContent = (me ? 'Around your location' : 'Around DSR Highland Greenz') + ', within 1.5 km';
+    el('from').textContent = 'Within 1.5 km of ' + (me ? 'you' : 'DSR Highland Greenz');
     clearPins(); note('Searching…'); el('bNear').style.setProperty('--k', COLORS[kind]);
     try {
       if (!cache[key]) {
@@ -308,7 +330,7 @@ function init() {
   for (const id of ['bLayers', 'bSearch']) el(id).addEventListener('click', () => { asked++; clearPins(); });
 
   import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
-    .then(THREE => { const dsr = addDsrTowers(map, THREE); wireAlign(map, dsr); model = dsr; model.show(towersOn); flats.model(dsr); })
+    .then(THREE => { const dsr = addDsrTowers(map, THREE); wireAlign(map, dsr); model = dsr; model.show(towersOn); flats.model(dsr); homeShown(); })
     .catch(e => { console.warn(e); msg('The 3D towers could not load: ' + e.message); });
 
   // search (Places API (New))
