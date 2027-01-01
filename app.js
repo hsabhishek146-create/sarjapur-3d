@@ -116,6 +116,12 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
+// My location: a blue dot that follows you, with the direction you face
+const geo = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true, timeout: 15000 }, trackUserLocation: true, showUserHeading: true, showAccuracyCircle: true, fitBoundsOptions: { maxZoom: 17 } });
+map.addControl(geo, 'bottom-right');
+geo.on('error', e => hint(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings.' : 'Couldn\'t get your location. Check that location is on, then try again.', 6000));
+geo.on('outofmaxbounds', () => hint('You are outside Bengaluru, which this map doesn\'t cover yet.', 6000));
+
 const W = (a, b) => ['interpolate', ['exponential', 1.6], ['zoom'], 13, a, 19, b];
 const RW = [[['motorway', 'trunk', 'primary', 'motorway_link', 'trunk_link', 'primary_link'], 2.5, 30], [['secondary', 'secondary_link'], 2, 24], [['tertiary', 'tertiary_link'], 1.5, 18], [['residential', 'unclassified', 'living_street', 'road'], 1, 13], [['service'], 0.5, 8]];
 const widthAt = (i, k) => ['match', ['get', 'highway'], ...RW.flatMap(r => [r[0], r[i] * k]), (i === 1 ? 0.4 : 4) * k];
