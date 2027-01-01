@@ -9,7 +9,7 @@ const isDark = () => {
   const t = document.documentElement.dataset.theme;
   return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 };
-const pal = () => isDark()
+const pal = () => (isDark() && !BASE)
   ? { bg: '#1b1f23', area: '#22272c', green: '#24382a', water: '#1d3550', road: '#59616a', major: '#8a939c', casing: '#101316', wall: '#7c858e', bld: '#d9dde1', home: '#9cc1ff', sel: '#6aa2ff', sale: '#ff8a57', rent: '#6aa2ff', both: '#c98bff', none: '#4a5158' }
   : { bg: '#e9e6e1', area: '#e2ded8', green: '#cfdcc3', water: '#a9c8e6', road: '#ffffff', major: '#ffffff', casing: '#b9b3ab', wall: '#8d8780', bld: '#fbfaf8', home: '#bcd3fb', sel: '#1d5fd1', sale: '#d9541e', rent: '#1d5fd1', both: '#8a3fd1', none: '#d7d3cd' };
 
@@ -43,9 +43,9 @@ const DEFAULT_LEVELS = { apartments: 8, residential: 4, commercial: 3, office: 4
 const RESIDENTIAL = new Set(['apartments', 'residential', 'house', 'detached', 'semidetached_house', 'terrace', 'dormitory']);
 
 // ---------- prepare features ----------
-let DATA = null, byId = new Map(), HOME = null, listingMode = false, selId = '', ME = null, pickMe = false;
+let BASE = false, fileFeats = [], fileBox = null, live = new Map(), DATA = null, byId = new Map(), HOME = null, listingMode = false, selId = '', ME = null, pickMe = false;
 
-function prepare(features, label, demo) {
+function prepare(features, label, demo, keep) {
   byId = new Map(); HOME = null;
   const homes = [];
   for (const f of features) {
@@ -96,8 +96,8 @@ function prepare(features, label, demo) {
   DATA = { type: 'FeatureCollection', features };
   // MapLibre can't carry arrays in properties reliably; keep floors only in byId.
   const out = { type: 'FeatureCollection', features: features.map(f => ({ type: 'Feature', geometry: f.geometry, properties: Object.fromEntries(Object.entries(f.properties).filter(([k, v]) => typeof v !== 'object')) })) };
-  $('stat').textContent = `${nB.toLocaleString()} buildings, ${nR.toLocaleString()} roads${label ? ' from ' + label : ''}`;
-  $('banner').hidden = !demo;
+  $('stat').textContent = fileFeats.length ? `${nB.toLocaleString()} buildings, ${nR.toLocaleString()} roads${label ? ' from ' + label : ''}` : `${nB.toLocaleString()} buildings in view`;
+  if (!keep) $('banner').hidden = !demo;
   $('banner').textContent = 'Demo layout: made-up buildings to try the controls. Load an OpenStreetMap export to see real Sarjapur.';
   $('bHome').hidden = !HOME;
   const names = [...new Set(features.filter(f => f.properties.name && f.properties._k !== 'road').map(f => f.properties.name))].sort();
@@ -109,8 +109,9 @@ function prepare(features, label, demo) {
 const map = new maplibregl.Map({
   container: 'map',
   style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': pal().bg } }] },
+  minZoom: 10,
   center: CENTER, zoom: 15.6, pitch: 58, bearing: -25, maxPitch: 78,
-  attributionControl: { compact: true, customAttribution: 'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' }
+  attributionControl: { compact: true, customAttribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' }
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
@@ -144,9 +145,9 @@ function addLayers() {
 }
 
 function recolor() {
-  if (!map.getLayer('bld')) { map.setPaintProperty('bg', 'background-color', pal().bg); return; }
   const c = pal();
-  map.setPaintProperty('bg', 'background-color', c.bg);
+  if (map.getLayer('bg')) map.setPaintProperty('bg', 'background-color', c.bg);
+  if (!map.getLayer('bld')) return;
   map.setPaintProperty('area', 'fill-color', c.area);
   map.setPaintProperty('green', 'fill-color', c.green);
   map.setPaintProperty('water', 'fill-color', c.water);
@@ -162,15 +163,89 @@ function recolor() {
 new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolor);
 
-let ready = new Promise(r => map.on('load', r));
+// ---------- base map: OpenFreeMap (free, no key), the whole area in one go ----------
+const BASE_URL = 'https://tiles.openfreemap.org/styles/positron';
+let BSRC = 'openmaptiles';
+let ready = new Promise(r => map.on('load', r)).then(async () => {
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
+    const res = await fetch(BASE_URL, { signal: ctl.signal }); clearTimeout(t);
+    if (!res.ok) throw new Error(res.status);
+    const st = await res.json();
+    for (const l of st.layers) {
+      if (l['source-layer'] === 'building') {
+        BSRC = l.source;
+        // keep the layer (so its data stays queryable) but draw our own 3D buildings instead
+        l.paint = Object.assign({}, l.paint, l.type === 'fill' ? { 'fill-opacity': 0 } : l.type === 'fill-extrusion' ? { 'fill-extrusion-opacity': 0 } : {});
+        if (l.type === 'line') l.paint['line-opacity'] = 0;
+      }
+    }
+    await new Promise((ok, no) => { map.once('style.load', ok); map.once('error', no); map.setStyle(st); });
+    BASE = true;
+  } catch (e) {
+    console.warn('Base map unavailable', e);
+  }
+  map.on('idle', harvestSoon);
+});
+
+// Turn the base map's building footprints in view into clickable buildings.
+let harvestT = 0;
+function harvestSoon() { clearTimeout(harvestT); harvestT = setTimeout(harvest, 150); }
+function harvest() {
+  if (!BASE || map.getZoom() < 14) return false;
+  let raw;
+  try { raw = map.querySourceFeatures(BSRC, { sourceLayer: 'building' }); } catch (e) { return false; }
+  const groups = new Map();
+  for (const f of raw) {
+    const g = f.geometry; if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon')) continue;
+    const bb = bbox(g), c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+    if (fileBox && c[0] > fileBox[0] && c[0] < fileBox[2] && c[1] > fileBox[1] && c[1] < fileBox[3]) continue;
+    const key = f.id != null ? 'b' + f.id : 'c' + c[0].toFixed(5) + ',' + c[1].toFixed(5);
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+    const grp = groups.get(key);
+    if (grp) { for (const p of polys) if (!grp.seen.has(JSON.stringify(p[0][0]))) { grp.seen.add(JSON.stringify(p[0][0])); grp.polys.push(p); } }
+    else groups.set(key, { p: f.properties || {}, polys: polys.slice(), seen: new Set(polys.map(p => JSON.stringify(p[0][0]))) });
+  }
+  let added = 0;
+  for (const [key, g] of groups) {
+    const old = live.get(key);
+    if (old && old.n >= g.polys.length) continue;
+    const h = num(g.p.render_height), lv = h != null && h > 6 ? Math.max(1, Math.round(h / 3.2)) : null;
+    const props = { _k: 'building', _id: 'live/' + key, building: 'yes', _live: 1 };
+    if (lv) props['building:levels'] = String(lv);
+    if (num(g.p.render_min_height)) props.min_height = String(g.p.render_min_height);
+    live.set(key, { n: g.polys.length, f: { type: 'Feature', properties: props, geometry: g.polys.length === 1 ? { type: 'Polygon', coordinates: g.polys[0] } : { type: 'MultiPolygon', coordinates: g.polys } } });
+    added++;
+  }
+  // keep memory bounded: drop the buildings farthest from the view
+  if (live.size > 25000) {
+    const c = map.getCenter(), arr = [...live.entries()].map(([k, v]) => { const b = bbox(v.f.geometry); return [k, dist([c.lng, c.lat], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2])]; }).sort((a, b) => b[1] - a[1]);
+    for (const [k] of arr.slice(0, live.size - 20000)) live.delete(k);
+  }
+  if (added) refresh();
+  return added > 0;
+}
+
+// Rebuild the map data from the loaded file plus the base map's buildings, keeping the current state.
+function refresh() {
+  const feats = fileFeats.concat([...live.values()].map(v => v.f));
+  const gj = prepare(feats, fileFeats.length ? fileLabel : 'the base map', false, true);
+  if (map.getSource('osm')) map.getSource('osm').setData(gj);
+  else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); map.setLight({ anchor: 'map', position: [1.4, 200, 35], intensity: 0.35, color: '#ffffff' }); }
+  if (ME) { computeNear(); recolor(); if (!$('panel').hidden && !selId) nearList(); }
+}
+let fileLabel = '';
 
 async function show(features, label, demo) {
   await ready;
-  const gj = prepare(features, label, demo);
+  fileFeats = features; fileLabel = label;
+  fileBox = features.length ? features.reduce((a, f) => { const x = bbox(f.geometry); return [Math.min(a[0], x[0]), Math.min(a[1], x[1]), Math.max(a[2], x[2]), Math.max(a[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]) : null;
+  if (fileBox) for (const [k, v] of live) { const b = bbox(v.f.geometry), c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; if (c[0] > fileBox[0] && c[0] < fileBox[2] && c[1] > fileBox[1] && c[1] < fileBox[3]) live.delete(k); }
+  clearMe();
+  const gj = prepare(features.concat([...live.values()].map(v => v.f)), label, demo);
   if (map.getSource('osm')) map.getSource('osm').setData(gj);
   else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); }
   map.setLight({ anchor: 'map', position: [1.4, 200, 35], intensity: 0.35, color: '#ffffff' });
-  clearMe();
   closePanel();
   $('start').hidden = true;
   $('bClose').hidden = false;
@@ -193,7 +268,9 @@ function closePanel() { $('panel').hidden = true; selId = ''; if (map.getLayer('
 function pick(f) {
   const p = f.properties;
   selId = p._id; recolor();
-  const osmLink = /^(way|relation|node)\/\d+$/.test(p._id) ? `<a href="https://www.openstreetmap.org/${esc(p._id)}" target="_blank" rel="noopener">View or edit on OpenStreetMap</a>` : '<span class="tag">Demo building</span>';
+  const cc = mid(p);
+  const osmLink = /^(way|relation|node)\/\d+$/.test(p._id) ? `<a href="https://www.openstreetmap.org/${esc(p._id)}" target="_blank" rel="noopener">View or edit on OpenStreetMap</a>`
+    : p._live ? `<a href="https://www.openstreetmap.org/query?lat=${cc[1].toFixed(6)}&lon=${cc[0].toFixed(6)}" target="_blank" rel="noopener">Find this building on OpenStreetMap</a>` : '<span class="tag">Demo building</span>';
   const addr = [p['addr:housenumber'], p['addr:street'], p['addr:suburb'] || p['addr:place'], p['addr:city'], p['addr:postcode']].filter(Boolean).join(', ');
   const rows = [];
   const add = (k, v) => { if (v != null && v !== '') rows.push(`<dt>${k}</dt><dd>${esc(v)}</dd>`); };
@@ -265,7 +342,7 @@ $('q').addEventListener('change', () => {
   const f = DATA.features.find(x => (x.properties.name || '').toLowerCase() === v) || DATA.features.find(x => x.properties._k !== 'road' && (x.properties.name || '').toLowerCase().includes(v));
   if (f) goTo(f);
 });
-$('bLoad').onclick = () => { $('start').hidden = false; $('msg').textContent = ''; $('bFile').focus(); };
+$('bLoad').onclick = () => { $('start').hidden = false; $('bClose').hidden = !BASE && !fileFeats.length; $('msg').textContent = ''; $('bFile').focus(); };
 $('bClose').onclick = () => { $('start').hidden = true; };
 $('bFile').onclick = () => $('file').click();
 $('file').onchange = () => { const f = $('file').files[0]; if (f) readFile(f); $('file').value = ''; };
@@ -301,7 +378,6 @@ function circle(c, m) { const ky = 1 / 111320, kx = ky / Math.cos(c[1] * Math.PI
 const mid = p => [(p._bb[0] + p._bb[2]) / 2, (p._bb[1] + p._bb[3]) / 2];
 
 function locate() {
-  if (!DATA) { $('start').hidden = false; $('msg').textContent = 'Load map data first, then tap Near me.'; return; }
   hint('Finding your location…');
   const fallback = () => { pickMe = true; map.getCanvas().style.cursor = 'crosshair'; hint('Couldn\'t get your location here, so tap the map where you are.'); };
   if (!navigator.geolocation) return fallback();
@@ -333,11 +409,12 @@ function setMe(c, acc, how) {
   map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: { top: 90, bottom: 40, left: 40, right: innerWidth > 700 ? 420 : 40 }, bearing: map.getBearing(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900 });
   $('bNear').textContent = 'Clear location';
   nearList();
+  map.once('idle', () => { harvest(); if (ME) { computeNear(); recolor(); if (!selId) nearList(); } });
 }
 
 function computeNear() {
   const list = [];
-  for (const f of DATA.features) {
+  for (const f of (DATA ? DATA.features : [])) {
     const p = f.properties;
     if (p._k !== 'building' || !(p._sale || p._rent)) continue;
     const d = dist(ME.c, mid(p));
@@ -351,7 +428,7 @@ function nearList() {
   if (!ME) return;
   selId = ''; recolor();
   const L = ME.list, sale = L.reduce((s, x) => s + x.f.properties._sale, 0), rent = L.reduce((s, x) => s + x.f.properties._rent, 0);
-  const all = DATA.features.filter(f => f.properties._k === 'building' && dist(ME.c, mid(f.properties)) <= radius).length;
+  const all = (DATA ? DATA.features : []).filter(f => f.properties._k === 'building' && dist(ME.c, mid(f.properties)) <= radius).length;
   const fmt = d => d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km';
   const far = !L.length && !all ? '<p class="sub">No buildings from the loaded map are inside this circle. You may be outside the area you loaded, so try a bigger distance or tap the map instead.</p>' : '';
   $('panel').innerHTML = `<button class="x" aria-label="Close">✕</button>
@@ -424,6 +501,9 @@ function demo() {
   const last = await load();
   if (last && last.features && last.features.length) return show(last.features, last.name, false);
   if (baked) return show(OSM.parse(JSON.stringify(baked)), 'OpenStreetMap', false);
-  $('start').hidden = false;
+  await ready;
+  if (!BASE) { $('start').hidden = false; return; }
+  $('stat').textContent = 'Zoom in to see buildings';
+  map.once('idle', () => harvest());
 })();
 }
