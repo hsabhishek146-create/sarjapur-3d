@@ -447,6 +447,8 @@ function pick(f) {
 
 map.on('click', e => {
   if (pickMe) { pickMe = false; map.getCanvas().style.cursor = ''; setMe([e.lngLat.lng, e.lngLat.lat], null, 'where you tapped'); return; }
+  const pl = placesOn && map.getLayer('pl-dot') && map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['pl-dot'] })[0];
+  if (pl) { showPlace(PLACES[pl.properties.i]); return; }
   const baseHit = map.getLayer('bld-base') && !(map.getLayer('u-bld') && map.queryRenderedFeatures(e.point, { layers: ['u-bld'] }).length) ? map.queryRenderedFeatures(e.point, { layers: ['bld-base'] })[0] : null;
   if (baseHit) { const f = liveFor(baseHit); if (f) { pick(f); return; } }
   const gobHit = !baseHit && map.getLayer('gob-3d') && map.getLayoutProperty('gob-3d', 'visibility') !== 'none' && !(map.getLayer('u-bld') && map.queryRenderedFeatures(e.point, { layers: ['u-bld'] }).length) ? map.queryRenderedFeatures(e.point, { layers: ['gob-3d'] })[0] : null;
@@ -534,14 +536,15 @@ function showResults(list) {
 }
 $('q').addEventListener('input', () => {
   const v = $('q').value.trim().toLowerCase();
-  if (v.length < 2 || !DATA) { R.hidden = true; return; }
+  if (v.length < 2) { R.hidden = true; return; }
   const hits = NAMES.filter(n => n.toLowerCase().includes(v)).slice(0, 5).map(n => ({ t: n, s: 'On your map', go: () => { const f = DATA.features.find(x => x.properties.name === n); if (f) goTo(f); } }));
-  showResults(hits);
+  showResults(hits.concat(placeHits(v, 5)));
 });
 $('search').addEventListener('submit', async e => {
   e.preventDefault();
   const v = $('q').value.trim(); if (!v) return;
   const mine = NAMES.filter(n => n.toLowerCase().includes(v.toLowerCase())).slice(0, 3).map(n => ({ t: n, s: 'On your map', go: () => { const f = DATA.features.find(x => x.properties.name === n); if (f) goTo(f); } }));
+  mine.push(...placeHits(v, 4));
   showResults(mine.concat([{ t: 'Searching places…', s: 'Bengaluru', go: () => { } }]));
   let places = [];
   try {
@@ -707,6 +710,32 @@ function demo() {
   for (let k = 0; k < 10; k++) out.push(F(rect(-200 + (k % 5) * 80, 440 + Math.floor(k / 5) * 60, 30, 18, 0.2), { _k: 'building', building: 'residential', 'building:levels': String(3 + (k % 3)) }, 'h' + k));
   return out;
 }
+
+// ---------- shops and places (from OpenStreetMap) ----------
+let PLACES = [], popup = null, placesOn = true;
+function showPlace(p) {
+  const [name, cat, lat, lon] = p;
+  if (popup) popup.remove();
+  popup = new maplibregl.Popup({ offset: 10 }).setLngLat([lon, lat])
+    .setHTML(`<b>${esc(name)}</b>${cat ? '<br>' + esc(cat) : ''}<br><a href="https://www.google.com/maps?q=${+lat},${+lon}" target="_blank" rel="noopener">Open in Google Maps</a>`).addTo(map);
+}
+function goPlace(p) { map.flyTo({ center: [p[3], p[2]], zoom: 17.5 }); showPlace(p); }
+(async () => {
+  try { const r = await fetch('places.json'); if (!r.ok) return; PLACES = await r.json(); } catch (e) { return; }
+  await ready;
+  map.addSource('places', { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map((p, i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p[3], p[2]] }, properties: { i, name: p[0] } })) } });
+  map.addLayer({ id: 'pl-dot', type: 'circle', source: 'places', minzoom: 13.5, paint: { 'circle-color': '#B4532A', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 3, 18, 7], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 } });
+  if (map.getStyle().glyphs) map.addLayer({ id: 'pl-name', type: 'symbol', source: 'places', minzoom: 15,
+    layout: { 'text-field': ['get', 'name'], 'text-font': labelFont(), 'text-size': 12, 'text-offset': [0, 0.8], 'text-anchor': 'top', 'text-max-width': 9 },
+    paint: { 'text-color': '#7A3417', 'text-halo-color': '#F4F1EA', 'text-halo-width': 1.6 } });
+})();
+$('bPlaces').onclick = () => {
+  placesOn = !placesOn;
+  $('bPlaces').classList.toggle('on', placesOn); $('bPlaces').setAttribute('aria-pressed', placesOn);
+  for (const id of ['pl-dot', 'pl-name']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', placesOn ? 'visible' : 'none');
+  if (!placesOn && popup) popup.remove();
+};
+const placeHits = (v, n) => PLACES.filter(p => p[0].toLowerCase().includes(v.toLowerCase())).slice(0, n).map(p => ({ t: p[0], s: p[1] || 'Shop or place', go: () => goPlace(p) }));
 
 // ---------- start ----------
 (async () => {
