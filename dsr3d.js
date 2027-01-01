@@ -145,35 +145,13 @@ function addDsrTowers(map, THREE) {
   try { saved = JSON.parse(localStorage.getItem('dsrAlign')) || {}; } catch (err) { }
   for (const name of ['All', ...Object.keys(items)]) { state[name] = [...(saved[name] || DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); }
 
-  // ---- highlighted buildings: rings of [lat, lng], height in metres ----
-  const hot = new THREE.Group(); // z up, y north
-  const highlight = list => {
-    hot.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-    hot.clear();
-    for (const { ring, height, color, flat, strong } of list) {
-      const pts = ring.map(([la, ln]) => [(ln - ORIGIN.lng) * KX, (la - ORIGIN.lat) * KY]);
-      const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-      // a little wider than the outline, so the colour sits outside Google's own walls
-      const grow = flat ? 0 : .8;
-      const shape = new THREE.Shape(pts.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) || 1; return new THREE.Vector2(x + (x - cx) / d * grow, y + (y - cy) / d * grow); }));
-      const geo = flat ? new THREE.ShapeGeometry(shape) : new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
-      const add = (opacity, depthTest, order) => {
-        const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, transparent: true, opacity, depthTest, depthWrite: false, side: THREE.DoubleSide }));
-        m.position.z = flat ? .3 : 0; m.renderOrder = order; m.frustumCulled = false; hot.add(m);
-      };
-      if (flat) add(strong ? .35 : .2, true, 1);
-      else { add(strong ? .5 : .3, false, 2); add(strong ? .9 : .6, true, 3); } // first pass shows even if Google's building is taller
-    }
-    overlay.requestRedraw();
-  };
-
   let renderer, scene, camera;
   const overlay = new google.maps.WebGLOverlayView();
   overlay.onAdd = () => {
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera();
     scene.add(new THREE.AmbientLight(0xffffff, 2.0));
     const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-0.4, -0.8, 1); scene.add(sun);
-    scene.add(model); scene.add(hot);
+    scene.add(model);
   };
   overlay.onContextRestored = ({ gl }) => {
     renderer = new THREE.WebGLRenderer({ canvas: gl.canvas, context: gl, ...gl.getContextAttributes() });
@@ -196,7 +174,6 @@ function addDsrTowers(map, THREE) {
     names: ['All', ...Object.keys(items)],
     nudge(name, e, n, turn, size) { const s = state[name]; s[0] = round(s[0] + e); s[1] = round(s[1] + n); s[2] = round(s[2] + turn); s[3] = round(s[3] * size); apply(name); save(); overlay.requestRedraw(); },
     reset(name) { state[name] = [...(DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); save(); overlay.requestRedraw(); },
-    highlight,
     show(on) { model.visible = on; overlay.requestRedraw(); },
     values: () => JSON.stringify(Object.fromEntries(Object.entries(state).filter(([, s]) => s[0] || s[1] || s[2] || s[3] !== 1)))
   };
