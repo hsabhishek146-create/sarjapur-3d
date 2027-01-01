@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sarjapur 3D map</title>
+<meta name="claude:search" content="An interactive 3D map of the Sarjapur area of Bangalore built from OpenStreetMap buildings and roads. You tilt, rotate and zoom a clean white architectural model, click any building to see its floors and details, and load fresh OpenStreetMap exports. A Near me button centres on where you are and lists the nearby buildings with vacant flats for sale or rent, like a GPS property finder. It works like a 3D city model or a property listing map in the style of a real-estate portal, with sample listings per floor.">
+<link rel="stylesheet" href="maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e9e6e1,#15181b);--panel:light-dark(#ffffff,#1f2327);--ink:light-dark(#15181b,#eef0f2);--mute:light-dark(#5d636a,#9aa3ab);
+--line:light-dark(#d6d2cc,#343a40);--acc:light-dark(#1d5fd1,#6aa2ff);--sale:light-dark(#d9541e,#ff8a57);--rent:light-dark(#1d5fd1,#6aa2ff);--soft:light-dark(#f3f1ee,#262b30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.1;margin:0}
+button,input{font:inherit;color:inherit}
+button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#map{position:fixed;inset:0}
+#top{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none;z-index:5}
+#top>*{pointer-events:auto}
+#brand{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;display:flex;gap:10px;align-items:baseline}
+#brand h1{font-size:20px}
+#brand span{color:var(--mute);font-size:13px}
+#q{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px;width:220px;font-size:16px}
+.grp{display:flex;gap:6px;flex-wrap:wrap}
+#banner{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:999px;font-size:13px;z-index:5;max-width:calc(100% - 24px);text-align:center}
+#banner[hidden]{display:none}
+#panel{position:fixed;top:72px;right:12px;bottom:12px;width:min(380px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:auto;z-index:6;padding:18px}
+#panel[hidden],#start[hidden]{display:none}
+#panel .x{position:absolute;top:10px;right:10px;min-height:36px;width:36px;padding:0}
+#panel h2{font-size:24px;padding-right:40px}
+.sub{color:var(--mute);font-size:13px;margin-top:4px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:16px 0;font-size:14px}
+dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--mute)}
+.sample{font-size:12px;color:var(--mute);margin:4px 0 10px}
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.counts div{background:var(--soft);border-radius:10px;padding:8px 10px}
+.counts b{display:block;font:700 24px/1.1 "Inter Tight",sans-serif}
+.counts small{color:var(--mute);font-size:12px}
+.floors{display:flex;flex-direction:column-reverse;gap:3px;margin-top:8px}
+.fl{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+.units{display:flex;gap:3px}
+.u{flex:1;height:14px;border-radius:3px;background:var(--line)}
+.u.sale{background:var(--sale)}.u.rent{background:var(--rent)}
+.key{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:8px;flex-wrap:wrap}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+a{color:var(--acc)}
+#start{position:fixed;inset:0;display:grid;place-items:center;z-index:7;padding:16px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
+#start .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;max-width:560px;width:100%;max-height:calc(100% - 32px);overflow:auto}
+#start h2{font-size:32px;margin-bottom:8px}
+#start ol{padding-left:20px;margin:12px 0}
+#start li{margin:4px 0}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;margin:14px 0;color:var(--mute)}
+#drop.over{border-color:var(--acc);color:var(--acc)}
+#msg{font-size:14px;margin-top:8px;min-height:1.5em}
+#hint{position:fixed;left:50%;transform:translateX(-50%);top:72px;background:var(--panel);border:1px solid var(--acc);color:var(--ink);padding:10px 14px;border-radius:12px;font-size:14px;z-index:6;max-width:calc(100% - 24px);text-align:center}
+#hint[hidden]{display:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.chips button{min-height:36px;padding:0 12px}
+.near{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:6px}
+.near button{width:100%;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;min-height:56px;height:auto}
+.near b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.near small{grid-column:1/-1;color:var(--mute)}
+.near em{font-style:normal;color:var(--mute);font-size:13px}
+.back{min-height:34px;padding:0 10px;font-size:13px;margin-bottom:10px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--panel);font-size:12px;padding:4px 8px;border-radius:6px;z-index:8;white-space:nowrap}
+#tip[hidden]{display:none}
+.maplibregl-ctrl-group{background:var(--panel)!important}
+.maplibregl-ctrl-group button{min-height:0;border-radius:0}
+.maplibregl-ctrl-attrib{font-size:11px}
+input[type=file]{display:none}
+@media(max-width:700px){
+ #hint{top:118px}
+ #q{width:100%;order:9;flex-basis:100%}
+ #brand span{display:none}
+ #panel{top:auto;height:58%;bottom:0;right:0;left:0;width:auto;border-radius:16px 16px 0 0}
+ #start h2{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="3D map of Sarjapur"></div>
+
+<div id="top">
+  <div id="brand"><h1>Sarjapur 3D</h1><span id="stat">No map data loaded</span></div>
+  <input id="q" type="search" placeholder="Find a building by name" aria-label="Find a building by name" list="names" autocomplete="off">
+  <datalist id="names"></datalist>
+  <div class="grp">
+    <button id="bNear" class="pri">Near me</button>
+    <button id="b3d" class="on" aria-pressed="true">3D</button>
+    <button id="bList" aria-pressed="false">Show sample listings</button>
+    <button id="bHome" hidden>DSR Highland Greenz</button>
+    <button id="bLoad">Load map data</button>
+  </div>
+</div>
+
+<aside id="panel" hidden aria-live="polite"></aside>
+<div id="banner" hidden></div>
+<div id="tip" hidden></div>
+<div id="hint" role="status" hidden></div>
+
+<div id="start" hidden>
+  <div class="card">
+    <h2>Load Sarjapur from OpenStreetMap</h2>
+    <p>This page draws real buildings and roads from an OpenStreetMap export. It takes about a minute:</p>
+    <ol>
+      <li>On <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">openstreetmap.org</a>, zoom to the area around DSR Highland Greenz.</li>
+      <li>Press <b>Export</b> at the top, then <b>Manually select a different area</b> and drag the box over the blocks you want.</li>
+      <li>Press the blue <b>Export</b> button. You get a file called <b>map.osm</b>.</li>
+      <li>Drop that file here, or open it with the button below.</li>
+    </ol>
+    <div id="drop">Drop map.osm here (GeoJSON from Overpass Turbo works too)</div>
+    <div class="grp">
+      <button id="bFile" class="pri">Open a map file</button>
+      <button id="bDemo">Try the demo layout</button>
+      <button id="bClose" hidden>Close</button>
+    </div>
+    <div id="msg" role="status"></div>
+    <p class="sub">The file stays in this browser. After you edit OpenStreetMap yourself, export again and drop the new file to see your changes.</p>
+  </div>
+</div>
+<input id="file" type="file" accept=".osm,.xml,.json,.geojson,application/json,text/xml">
+
+<script src="maplibre-gl.js"></script>
+<script src="osm.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
