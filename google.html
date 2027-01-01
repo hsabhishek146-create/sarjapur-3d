@@ -120,7 +120,25 @@ function init() {
   });
   // one jump: panTo followed by setZoom cancels the pan on a vector map
   let follow = false;
-  const go = (center, zoom) => { follow = false; map.moveCamera({ center, zoom }); };
+  let flight = 0;
+  const halt = () => { follow = false; cancelAnimationFrame(flight); flight = 0; };
+  const go = (center, zoom) => { halt(); map.moveCamera({ center, zoom }); };
+  // glide to a point while zooming, the way the Maps app does
+  const fly = (to, zoom) => {
+    cancelAnimationFrame(flight); flight = 0;
+    const c = map.getCenter(), from = { lat: c.lat(), lng: c.lng() }, z0 = map.getZoom(), dz = zoom - z0;
+    const px = Math.hypot(to.lat - from.lat, (to.lng - from.lng) * Math.cos(to.lat * Math.PI / 180)) * 256 * 2 ** Math.min(z0, zoom) / 360;
+    const dip = Math.min(4, Math.max(0, Math.log2(px / Math.max(innerWidth, innerHeight)))); // far away: rise first, then come down
+    if (px > 60000 || matchMedia('(prefers-reduced-motion:reduce)').matches || (px < 1 && Math.abs(dz) < .01)) return map.moveCamera({ center: to, zoom });
+    const long = Math.min(1800, 500 + Math.abs(dz) * 220 + dip * 300 + Math.min(px, 400)), t0 = performance.now();
+    const step = now => {
+      const t = Math.min(1, Math.max(0, (now - t0) / long)), e = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+      const f = dip || Math.abs(dz) < .01 ? e : (1 - 2 ** (-dz * e)) / (1 - 2 ** -dz); // steady movement on screen while the scale changes
+      map.moveCamera(t === 1 ? { center: to, zoom } : { center: { lat: from.lat + (to.lat - from.lat) * f, lng: from.lng + (to.lng - from.lng) * f }, zoom: z0 + dz * e - dip * Math.sin(Math.PI * e) });
+      flight = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    flight = requestAnimationFrame(step);
+  };
   // place label: our own, because forced dark mode breaks Google's popup
   class Tag extends google.maps.OverlayView {
     constructor() { super(); this.box = document.createElement('div'); this.box.className = 'tag'; }
@@ -178,12 +196,12 @@ function init() {
   };
   let shown = [], picked = null;
   // put a point in the clear part of the map, above the open list
-  const view = (c, zoom) => {
-    follow = false;
+  const above = (c, zoom) => {
     const t = Math.min(map.getTilt() || 0, 60) * Math.PI / 180, a = (map.getHeading() || 0) * Math.PI / 180;
     const m = innerHeight * .2 * 156543 * Math.cos(c.lat * Math.PI / 180) / 2 ** zoom / Math.cos(t);
-    map.moveCamera({ zoom, center: { lat: c.lat - m * Math.cos(a) / 110540, lng: c.lng - m * Math.sin(a) / (111320 * Math.cos(c.lat * Math.PI / 180)) } });
+    return { lat: c.lat - m * Math.cos(a) / 110540, lng: c.lng - m * Math.sin(a) / (111320 * Math.cos(c.lat * Math.PI / 180)) };
   };
+  const view = (c, zoom) => go(above(c, zoom), zoom);
   const fit = list => {
     const la = list.map(p => p.lat), ln = list.map(p => p.lng), c = { lat: (Math.min(...la) + Math.max(...la)) / 2, lng: (Math.min(...ln) + Math.max(...ln)) / 2 };
     const r = Math.max(120, ...list.map(p => away(c, p)));
@@ -266,7 +284,9 @@ function init() {
 
   // my location
   let dot = null, ring = null, watch = null;
-  const toMe = zoom => { (el('nearby').hidden ? go : view)(me, zoom); follow = true; };
+  let goal = 18; // the zoom we are heading for, so a better GPS fix mid-flight does not stop the zoom
+  const toMe = zoom => { goal = zoom; fly(el('nearby').hidden ? me : above(me, zoom), zoom); follow = true; };
+  const near = () => Math.min(20, Math.max(18, map.getZoom() || 18)); // always zoom in, never out
   const located = pos => {
     const at = { lat: pos.coords.latitude, lng: pos.coords.longitude }, first = !me;
     msg(''); me = at; el('me').classList.add('on');
@@ -275,14 +295,15 @@ function init() {
       dot = new google.maps.Marker({ map, title: 'You are here', icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
     }
     dot.setPosition(at); ring.setCenter(at); ring.setRadius(pos.coords.accuracy);
-    if (follow) toMe(first ? 18 : map.getZoom() || 18);
+    if (follow) toMe(first ? near() : flight ? goal : map.getZoom());
     if (first && !el('nearby').hidden) showNearby(true); // list around the person, without moving the map away
   };
   const failed = e => { if (!me || e.code === 1) msg(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings.' : 'Could not get your location. Try again.'); };
-  map.addListener('dragstart', () => { follow = false; });
+  map.addListener('dragstart', halt);
+  for (const t of ['pointerdown', 'wheel']) document.getElementById('map').addEventListener(t, halt, { passive: true, capture: true });
   el('me').onclick = () => {
     if (!navigator.geolocation) return msg('This browser cannot share location.');
-    if (me) toMe(18); else { follow = true; msg('Finding your location…'); }
+    if (me) toMe(near()); else { follow = true; msg('Finding your location…'); }
     // a quick rough fix first, then the precise one
     if (!me) navigator.geolocation.getCurrentPosition(p => { if (!me) located(p); }, () => {}, { maximumAge: 60000, timeout: 8000 });
     if (watch != null) navigator.geolocation.clearWatch(watch);
