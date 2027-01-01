@@ -15,18 +15,21 @@ button,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:12px}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
-#search{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));z-index:4}
+#search{position:fixed;top:12px;right:12px;width:min(400px,calc(100% - 24px));z-index:7}
 #search gmp-place-autocomplete{width:100%;color-scheme:light dark;background:var(--panel);border:1px solid var(--line);border-radius:24px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:28px;z-index:5;display:flex;gap:4px;padding:6px;border-radius:30px;background:var(--panel);border:1px solid var(--line);box-shadow:0 3px 12px rgba(0,0,0,.22);white-space:nowrap}
+#dock{position:fixed;right:12px;bottom:28px;z-index:5;display:flex;gap:4px;padding:6px;border-radius:30px;background:var(--panel);border:1px solid var(--line);box-shadow:0 3px 12px rgba(0,0,0,.22);white-space:nowrap}
 #dock button{border:0;background:transparent;border-radius:24px;min-height:48px;padding:0 16px;display:flex;align-items:center;gap:8px;font-size:14px}
 #dock button.on{background:var(--soft)}
+#dock #bSearch{width:48px;padding:0;justify-content:center}
+@media(max-width:420px){#dock{gap:2px}#dock button{padding:0 11px;gap:6px}}
+@media(min-width:701px){body:has(.sheet:not([hidden])) #me{right:424px;bottom:28px}}
 #bNear{color:color-mix(in srgb,var(--k) var(--mix,100%),#fff);font-weight:600}
 .tag{position:absolute;transform:translate(-50%,-100%);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:600 14px/1.35 Inter,system-ui,sans-serif;width:max-content;max-width:240px;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.3)}
 .tag small,.tag div{font-weight:400;font-size:12px;color:var(--mute);display:block}
 #me{position:fixed;right:12px;bottom:100px;z-index:4;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;padding:0;box-shadow:0 3px 10px rgba(0,0,0,.25);color:var(--acc)}
 @media(max-width:700px){body:has(.sheet:not([hidden])) #me{bottom:auto;top:72px}}
 #me.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-.sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:6;width:min(400px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:8px}
+.sheet{position:fixed;right:12px;bottom:96px;z-index:6;width:min(400px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 4px 16px rgba(0,0,0,.25);padding:8px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;border-radius:14px;min-height:52px;padding:4px 14px;text-align:left;background:transparent;line-height:1.3}
 .row small{display:block;color:var(--mute);font-size:12px}
 .sw{flex:none;width:40px;height:24px;border-radius:12px;background:var(--line);position:relative}
@@ -54,9 +57,10 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </head>
 <body>
 <div id="map"></div>
-<div id="search"></div>
+<div id="search" hidden></div>
 <button id="me" type="button" aria-label="My location"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></button>
 <nav id="dock" aria-label="Map controls">
+  <button id="bSearch" type="button" aria-label="Search places" aria-expanded="false" aria-controls="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
   <button id="bNear" type="button" aria-expanded="false" aria-controls="nearby"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Nearby</span></button>
   <button id="b3d" type="button" class="on" aria-pressed="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><span>3D</span></button>
   <button id="bLayers" type="button" aria-expanded="false" aria-controls="layers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Layers</span></button>
@@ -103,7 +107,7 @@ function wireAlign(map, dsr) {
     if (navigator.clipboard) navigator.clipboard.writeText(vals.value).then(() => msg('Copied. Paste it into the chat.'), () => msg('Select the text in the box and copy it.'));
   };
   const open = on => {
-    panel.hidden = !on; el('dock').hidden = el('me').hidden = on; el('layers').hidden = true; msg('');
+    panel.hidden = !on; el('dock').hidden = el('me').hidden = on; el('layers').hidden = el('search').hidden = true; msg('');
     // top view over satellite imagery, so roofs can be matched
     if (on) { map.setMapTypeId('hybrid'); map.moveCamera({ center: DSR, zoom: 18, tilt: 0, heading: 0 }); }
     else { map.setMapTypeId(el('bSat').classList.contains('on') ? 'hybrid' : 'roadmap'); map.moveCamera({ tilt: 60, heading: 20 }); }
@@ -171,7 +175,7 @@ function init() {
   const el = id => document.getElementById(id);
   let model = null, towersOn = true;
   const sheet = name => {
-    for (const [s, b] of [['nearby', 'bNear'], ['layers', 'bLayers']]) {
+    for (const [s, b] of [['nearby', 'bNear'], ['layers', 'bLayers'], ['search', 'bSearch']]) {
       const on = s === name && el(s).hidden;
       el(s).hidden = !on; el(b).setAttribute('aria-expanded', on); el(b).classList.toggle('on', on);
     }
@@ -179,6 +183,7 @@ function init() {
   const toggle = (id, on) => { el(id).classList.toggle('on', on); el(id).setAttribute('aria-pressed', on); };
   el('bNear').onclick = () => { sheet('nearby'); if (!el('nearby').hidden) showNearby(); };
   el('bLayers').onclick = () => sheet('layers');
+  el('bSearch').onclick = () => { sheet('search'); const box = el('search').firstElementChild; if (box && !el('search').hidden) box.focus(); };
   el('b3d').onclick = () => { const on = map.getTilt() < 20; map.moveCamera({ tilt: on ? 60 : 0, heading: on ? 20 : 0 }); toggle('b3d', on); };
   map.addListener('tilt_changed', () => toggle('b3d', map.getTilt() >= 20));
   map.addListener('click', () => { sheet(null); info.close(); });
@@ -261,7 +266,7 @@ function init() {
     return b;
   }));
   el('bNear').addEventListener('click', () => { if (el('nearby').hidden) { asked++; clearPins(); } });
-  el('bLayers').addEventListener('click', () => { asked++; clearPins(); });
+  for (const id of ['bLayers', 'bSearch']) el(id).addEventListener('click', () => { asked++; clearPins(); });
 
   // search (Places API (New))
   try {
@@ -270,7 +275,7 @@ function init() {
     let pin = null;
     ac.addEventListener('gmp-select', async ({ placePrediction }) => {
       try {
-        const p = placePrediction.toPlace();
+        const p = placePrediction.toPlace(); sheet(null);
         await p.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
         if (!pin) pin = new google.maps.Marker({ map, icon: pinIcon('#2A2B2E') });
         pin.setPosition(p.location); go(p.location, 18);
