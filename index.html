@@ -9,34 +9,48 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#e9e6e1,#15181b);--panel:light-dark(#ffffff,#1f2327);--ink:light-dark(#15181b,#eef0f2);--mute:light-dark(#5d636a,#9aa3ab);
---line:light-dark(#d6d2cc,#343a40);--acc:light-dark(#1d5fd1,#6aa2ff);--sale:light-dark(#d9541e,#ff8a57);--rent:light-dark(#1d5fd1,#6aa2ff);--soft:light-dark(#f3f1ee,#262b30)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#F3F0E8;--panel:#FBFAF6;--ink:#2A2B2E;--mute:#7E796E;--line:#DDD7CA;--acc:#3E5C7A;--sale:#C2693E;--rent:#3E5C7A;--soft:#EEEAE0}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
-h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.1;margin:0}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;line-height:1.15;margin:0}
 button,input{font:inherit;color:inherit}
-button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
 button:hover{border-color:var(--mute)}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 #map{position:fixed;inset:0}
-#top{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none;z-index:5}
-#top>*{pointer-events:auto}
-#brand{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;display:flex;gap:10px;align-items:baseline}
-#brand h1{font-size:20px}
-#brand span{color:var(--mute);font-size:13px}
-#q{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px;width:220px;font-size:16px}
-.grp{display:flex;gap:6px;flex-wrap:wrap}
-#banner{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:999px;font-size:13px;z-index:5;max-width:calc(100% - 24px);text-align:center}
+#top{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));z-index:5}
+#search{display:flex;align-items:center;gap:8px;height:48px;border-radius:24px;background:var(--panel);border:1px solid var(--line);padding:0 8px 0 18px}
+#search svg{flex:none;color:var(--mute)}
+#q{flex:1;border:0;background:transparent;height:46px;font-size:16px;outline:none;padding:0}
+#q::placeholder{color:var(--mute)}
+#results{margin-top:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#results[hidden]{display:none}
+#results button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--soft);min-height:48px;padding:8px 18px}
+#results button:last-child{border-bottom:0}
+#results small{display:block;color:var(--mute);font-size:12px}
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:5;display:flex;gap:4px;padding:6px;border-radius:30px;background:var(--panel);border:1px solid var(--line)}
+#dock button{border:0;background:transparent;border-radius:24px;min-height:48px;min-width:56px;padding:0 14px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+#dock button svg{flex:none}
+#dock button.on{background:var(--soft)}
+#bNear{color:var(--acc)!important;font-weight:600}
+#sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;width:min(380px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:20px;z-index:6;padding:8px}
+#sheet[hidden]{display:none}
+#sheet .row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;border-radius:14px;min-height:52px;padding:0 14px;text-align:left;background:transparent}
+#sheet .row:hover{background:var(--soft)}
+#sheet .row small{color:var(--mute);font-size:12px;display:block}
+.sw{flex:none;width:40px;height:24px;border-radius:12px;background:var(--line);position:relative}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.on .sw{background:var(--acc)}.on .sw::after{left:19px}
+#stat{padding:6px 14px 4px;color:var(--mute);font-size:12px}
+#banner{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:999px;font-size:13px;z-index:5;max-width:calc(100% - 24px);text-align:center}
 #banner[hidden]{display:none}
-#panel{position:fixed;top:72px;right:12px;bottom:12px;width:min(380px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:auto;z-index:6;padding:18px}
+#panel{position:fixed;top:12px;right:12px;bottom:12px;width:min(380px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:auto;z-index:6;padding:18px}
 #panel[hidden],#start[hidden]{display:none}
 #panel .x{position:absolute;top:10px;right:10px;min-height:36px;width:36px;padding:0}
-#panel h2{font-size:24px;padding-right:40px}
+#panel h2{font-size:22px;padding-right:40px}
 .sub{color:var(--mute);font-size:13px;margin-top:4px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:16px 0;font-size:14px}
 dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
@@ -79,12 +93,10 @@ a{color:var(--acc)}
 .maplibregl-ctrl-attrib{font-size:11px}
 input[type=file]{display:none}
 @media(max-width:700px){
- #hint{top:118px}
- #q{width:100%;order:9;flex-basis:100%}
- #brand span{display:none}
- #panel{top:auto;height:58%;bottom:0;right:0;left:0;width:auto;border-radius:16px 16px 0 0}
+ #panel{top:auto;height:55%;bottom:0;right:0;left:0;width:auto;border-radius:20px 20px 0 0;z-index:7}
  #start h2{font-size:26px}
 }
+@media(min-width:701px){body.side #top,body.side #dock,body.side #sheet,body.side #hint,body.side #banner{left:calc((100% - 404px)/2)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -92,16 +104,23 @@ input[type=file]{display:none}
 <div id="map" role="application" aria-label="3D map of Sarjapur"></div>
 
 <div id="top">
-  <div id="brand"><h1>Sarjapur 3D</h1><span id="stat">Loading map…</span></div>
-  <input id="q" type="search" placeholder="Find a building by name" aria-label="Find a building by name" list="names" autocomplete="off">
-  <datalist id="names"></datalist>
-  <div class="grp">
-    <button id="bNear" class="pri">Near me</button>
-    <button id="b3d" class="on" aria-pressed="true">3D</button>
-    <button id="bList" aria-pressed="false">Show sample listings</button>
-    <button id="bHome" hidden>DSR Highland Greenz</button>
-    <button id="bLoad">Load map data</button>
-  </div>
+  <form id="search" role="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search Bengaluru" aria-label="Search for a place or building in Bengaluru" autocomplete="off" enterkeyhint="search">
+  </form>
+  <div id="results" hidden></div>
+</div>
+
+<nav id="dock" aria-label="Map controls">
+  <button id="bNear"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg><span>Near me</span></button>
+  <button id="b3d" class="on" aria-pressed="true" aria-label="3D view"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><span>3D</span></button>
+  <button id="bLayers" aria-expanded="false" aria-controls="sheet" aria-label="Layers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Layers</span></button>
+</nav>
+
+<div id="sheet" hidden>
+  <button class="row" id="bList" aria-pressed="false"><span>Sample listings<small>Colour buildings with vacancies</small></span><i class="sw" aria-hidden="true"></i></button>
+  <button class="row" id="bHome" hidden><span>DSR Highland Greenz<small>Go to the society</small></span></button>
+  <button class="row" id="bLoad"><span>Load map data<small>Use your own OpenStreetMap export</small></span></button>
+  <div id="stat">Loading map…</div>
 </div>
 
 <aside id="panel" hidden aria-live="polite"></aside>

@@ -9,9 +9,9 @@ const isDark = () => {
   const t = document.documentElement.dataset.theme;
   return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 };
-const pal = () => (isDark() && !BASE)
+const pal = () => false
   ? { bg: '#1b1f23', area: '#22272c', green: '#24382a', water: '#1d3550', road: '#59616a', major: '#8a939c', casing: '#101316', wall: '#7c858e', bld: '#d9dde1', home: '#9cc1ff', sel: '#6aa2ff', sale: '#ff8a57', rent: '#6aa2ff', both: '#c98bff', none: '#4a5158' }
-  : { bg: '#e9e6e1', area: '#e2ded8', green: '#cfdcc3', water: '#a9c8e6', road: '#ffffff', major: '#ffffff', casing: '#b9b3ab', wall: '#8d8780', bld: '#fbfaf8', home: '#bcd3fb', sel: '#1d5fd1', sale: '#d9541e', rent: '#1d5fd1', both: '#8a3fd1', none: '#d7d3cd' };
+  : { bg: '#F3F0E8', area: '#EEEAE0', green: '#E3E6D6', water: '#D9DFE2', road: '#FFFFFF', major: '#FFFFFF', casing: '#DDD7CA', wall: '#B4AD9F', bld: '#FBFAF6', home: '#DCE3EA', sel: '#2A2B2E', sale: '#C2693E', rent: '#3E5C7A', both: '#7A5A7E', none: '#E4DFD3' };
 
 // ---------- helpers ----------
 function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -43,7 +43,7 @@ const DEFAULT_LEVELS = { apartments: 8, residential: 4, commercial: 3, office: 4
 const RESIDENTIAL = new Set(['apartments', 'residential', 'house', 'detached', 'semidetached_house', 'terrace', 'dormitory']);
 
 // ---------- prepare features ----------
-let BASE = false, fileFeats = [], fileBox = null, live = new Map(), DATA = null, byId = new Map(), HOME = null, listingMode = false, selId = '', ME = null, pickMe = false;
+let NAMES = [], BASE = false, fileFeats = [], fileBox = null, live = new Map(), DATA = null, byId = new Map(), HOME = null, listingMode = false, selId = '', ME = null, pickMe = false;
 
 function prepare(features, label, demo, keep) {
   byId = new Map(); HOME = null;
@@ -101,7 +101,7 @@ function prepare(features, label, demo, keep) {
   $('banner').textContent = 'Demo layout: made-up buildings to try the controls. Load an OpenStreetMap export to see real Sarjapur.';
   $('bHome').hidden = !HOME;
   const names = [...new Set(features.filter(f => f.properties.name && f.properties._k !== 'road').map(f => f.properties.name))].sort();
-  $('names').innerHTML = names.slice(0, 800).map(n => `<option value="${esc(n)}">`).join('');
+  NAMES = names;
   return out;
 }
 
@@ -132,32 +132,53 @@ function bldColor() {
 
 function addLayers() {
   const c = pal();
-  map.addLayer({ id: 'area', type: 'fill', source: 'osm', filter: ['==', ['get', '_k'], 'area'], paint: { 'fill-color': c.area } });
-  map.addLayer({ id: 'green', type: 'fill', source: 'osm', filter: ['==', ['get', '_k'], 'green'], paint: { 'fill-color': c.green } });
-  map.addLayer({ id: 'water', type: 'fill', source: 'osm', filter: ['==', ['get', '_k'], 'water'], paint: { 'fill-color': c.water } });
-  map.addLayer({ id: 'home-line', type: 'line', source: 'osm', filter: ['all', ['==', ['get', '_k'], 'area'], ['has', 'name']], paint: { 'line-color': c.sel, 'line-width': 2, 'line-dasharray': [2, 2], 'line-opacity': ['case', ['==', ['get', '_home'], 1], 0.9, ['==', ['get', '_id'], selId], 0.9, 0] } });
+  const add = l => map.addLayer(l, firstLabel());
+  add({ id: 'u-area', type: 'fill', source: 'osm', filter: ['==', ['get', '_k'], 'area'], paint: { 'fill-color': c.area } });
+  add({ id: 'u-green', type: 'fill', source: 'osm', filter: ['==', ['get', '_k'], 'green'], paint: { 'fill-color': c.green } });
+  add({ id: 'u-water', type: 'fill', source: 'osm', filter: ['==', ['get', '_k'], 'water'], paint: { 'fill-color': c.water } });
+  add({ id: 'u-home-line', type: 'line', source: 'osm', filter: ['all', ['==', ['get', '_k'], 'area'], ['has', 'name']], paint: { 'line-color': c.sel, 'line-width': 2, 'line-dasharray': [2, 2], 'line-opacity': ['case', ['==', ['get', '_home'], 1], 0.9, ['==', ['get', '_id'], selId], 0.9, 0] } });
   const roads = ['all', ['==', ['get', '_k'], 'road'], ['!', ['in', ['get', 'highway'], ['literal', PATHS]]]];
-  map.addLayer({ id: 'road-case', type: 'line', source: 'osm', filter: roads, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': roadWidth(1.18) } });
-  map.addLayer({ id: 'road', type: 'line', source: 'osm', filter: roads, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['in', ['get', 'highway'], ['literal', MAJOR]], c.major, c.road], 'line-width': roadWidth(1) } });
-  map.addLayer({ id: 'path', type: 'line', source: 'osm', filter: ['all', ['==', ['get', '_k'], 'road'], ['in', ['get', 'highway'], ['literal', PATHS]]], paint: { 'line-color': c.wall, 'line-width': 1.2, 'line-dasharray': [2, 1.5] } });
-  map.addLayer({ id: 'wall', type: 'line', source: 'osm', filter: ['==', ['get', '_k'], 'wall'], paint: { 'line-color': c.wall, 'line-width': W(0.5, 3) } });
-  map.addLayer({ id: 'bld', type: 'fill-extrusion', source: 'osm', filter: ['==', ['get', '_k'], 'building'], paint: { 'fill-extrusion-color': bldColor(), 'fill-extrusion-height': ['get', '_h'], 'fill-extrusion-base': ['get', '_b'], 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true } });
+  add({ id: 'u-road-case', type: 'line', source: 'osm', filter: roads, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.casing, 'line-width': roadWidth(1.18) } });
+  add({ id: 'u-road', type: 'line', source: 'osm', filter: roads, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['in', ['get', 'highway'], ['literal', MAJOR]], c.major, c.road], 'line-width': roadWidth(1) } });
+  add({ id: 'u-path', type: 'line', source: 'osm', filter: ['all', ['==', ['get', '_k'], 'road'], ['in', ['get', 'highway'], ['literal', PATHS]]], paint: { 'line-color': c.wall, 'line-width': 1.2, 'line-dasharray': [2, 1.5] } });
+  add({ id: 'u-wall', type: 'line', source: 'osm', filter: ['==', ['get', '_k'], 'wall'], paint: { 'line-color': c.wall, 'line-width': W(0.5, 3) } });
+  add({ id: 'u-bld', type: 'fill-extrusion', source: 'osm', filter: ['==', ['get', '_k'], 'building'], paint: { 'fill-extrusion-color': bldColor(), 'fill-extrusion-height': ['+', ['get', '_h'], ['case', ['==', ['get', '_live'], 1], 0.4, 0]], 'fill-extrusion-base': ['get', '_b'], 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true } });
+}
+
+function firstLabel() { const l = map.getStyle().layers.find(x => x.type === 'symbol'); return l ? l.id : undefined; }
+
+// Which buildings our own layer draws: file buildings always; base-map buildings only when they carry news
+function overlayFilter() {
+  const any = ['any', ['!=', ['get', '_live'], 1], ['==', ['get', '_id'], selId]];
+  if (ME) any.push(['in', ['get', '_id'], ['literal', ME.ids]]);
+  if (listingMode) any.push(['!=', ['get', 'L'], 'none']);
+  return ['all', ['==', ['get', '_k'], 'building'], any];
+}
+function baseHide() {
+  const ids = [];
+  const take = id => { const m = /^live\/b(\d+)$/.exec(id || ''); if (m) ids.push(+m[1]); };
+  take(selId);
+  if (ME) ME.ids.forEach(take);
+  if (listingMode && DATA) for (const f of DATA.features) if (f.properties._live && f.properties.L !== 'none') take(f.properties._id);
+  return ids.length ? ['!', ['in', ['id'], ['literal', ids]]] : true;
 }
 
 function recolor() {
   const c = pal();
   if (map.getLayer('bg')) map.setPaintProperty('bg', 'background-color', c.bg);
-  if (!map.getLayer('bld')) return;
-  map.setPaintProperty('area', 'fill-color', c.area);
-  map.setPaintProperty('green', 'fill-color', c.green);
-  map.setPaintProperty('water', 'fill-color', c.water);
-  map.setPaintProperty('road-case', 'line-color', c.casing);
-  map.setPaintProperty('road', 'line-color', ['case', ['in', ['get', 'highway'], ['literal', MAJOR]], c.major, c.road]);
-  map.setPaintProperty('path', 'line-color', c.wall);
-  map.setPaintProperty('wall', 'line-color', c.wall);
-  map.setPaintProperty('home-line', 'line-color', c.sel);
-  map.setPaintProperty('home-line', 'line-opacity', ['case', ['==', ['get', '_home'], 1], 0.9, ['==', ['get', '_id'], selId], 0.9, 0]);
-  map.setPaintProperty('bld', 'fill-extrusion-color', bldColor());
+  if (!map.getLayer('u-bld')) return;
+  map.setPaintProperty('u-area', 'fill-color', c.area);
+  map.setPaintProperty('u-green', 'fill-color', c.green);
+  map.setPaintProperty('u-water', 'fill-color', c.water);
+  map.setPaintProperty('u-road-case', 'line-color', c.casing);
+  map.setPaintProperty('u-road', 'line-color', ['case', ['in', ['get', 'highway'], ['literal', MAJOR]], c.major, c.road]);
+  map.setPaintProperty('u-path', 'line-color', c.wall);
+  map.setPaintProperty('u-wall', 'line-color', c.wall);
+  map.setPaintProperty('u-home-line', 'line-color', c.sel);
+  map.setPaintProperty('u-home-line', 'line-opacity', ['case', ['==', ['get', '_home'], 1], 0.9, ['==', ['get', '_id'], selId], 0.9, 0]);
+  map.setPaintProperty('u-bld', 'fill-extrusion-color', bldColor());
+  map.setFilter('u-bld', overlayFilter());
+  if (map.getLayer('bld-base')) map.setFilter('bld-base', baseHide());
   if (map.getLayer('me-dot')) { map.setPaintProperty('me-ring', 'fill-color', c.sel); map.setPaintProperty('me-edge', 'line-color', c.sel); map.setPaintProperty('me-dot', 'circle-color', c.sel); }
 }
 new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -180,13 +201,39 @@ let ready = new Promise(r => map.on('load', r)).then(async () => {
         if (l.type === 'line') l.paint['line-opacity'] = 0;
       }
     }
+    paper(st);
     await new Promise((ok, no) => { map.once('style.load', ok); map.once('error', no); map.setStyle(st); });
     BASE = true;
+    const lbl = firstLabel();
+    map.addLayer({ id: 'bld-base', type: 'fill-extrusion', source: BSRC, 'source-layer': 'building', minzoom: 13,
+      paint: { 'fill-extrusion-color': '#FBFAF6', 'fill-extrusion-height': ['max', ['coalesce', ['get', 'render_height'], 0], 4], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+        'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, 0.95], 'fill-extrusion-vertical-gradient': true } }, lbl);
+    map.setLight({ anchor: 'map', position: [1.4, 200, 35], intensity: 0.35, color: '#ffffff' });
   } catch (e) {
     console.warn('Base map unavailable', e);
   }
   map.on('idle', harvestSoon);
 });
+
+// Recolour the base map's own layers into the paper palette
+function paper(st) {
+  const P = { bg: '#F3F0E8', land: '#EEEAE0', green: '#E3E6D6', water: '#D9DFE2', road: '#FFFFFF', casing: '#DDD7CA', rail: '#CFC9BC', text: '#6E6A60', wtext: '#7B8690', bound: '#C9C2B3' };
+  for (const l of st.layers) {
+    const sl = l['source-layer'] || '', id = l.id || '', p = l.paint = l.paint || {};
+    if (l.type === 'background') p['background-color'] = P.bg;
+    else if (l.type === 'fill' && sl === 'water') p['fill-color'] = P.water;
+    else if (l.type === 'fill' && (sl === 'park' || /park|wood|grass|forest|scrub|wetland/.test(id))) p['fill-color'] = P.green;
+    else if (l.type === 'fill' && (sl === 'landcover' || sl === 'landuse')) p['fill-color'] = P.land;
+    else if (l.type === 'line' && sl === 'water' || l.type === 'line' && sl === 'waterway') p['line-color'] = P.water;
+    else if (l.type === 'line' && sl === 'transportation') p['line-color'] = /rail|transit/.test(id) ? P.rail : /casing|outline/.test(id) ? P.casing : P.road;
+    else if (l.type === 'line' && sl === 'boundary') p['line-color'] = P.bound;
+    else if (l.type === 'symbol') {
+      p['text-color'] = /water/.test(id) || sl === 'water_name' ? P.wtext : P.text;
+      p['text-halo-color'] = P.bg; p['text-halo-width'] = 1.4;
+      if (sl === 'poi') { if (l.layout) { l.layout['icon-image'] = ''; } p['text-opacity'] = 0.85; }
+    }
+  }
+}
 
 // Turn the base map's building footprints in view into clickable buildings.
 let harvestT = 0;
@@ -232,6 +279,7 @@ function refresh() {
   const gj = prepare(feats, fileFeats.length ? fileLabel : 'the base map', false, true);
   if (map.getSource('osm')) map.getSource('osm').setData(gj);
   else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); map.setLight({ anchor: 'map', position: [1.4, 200, 35], intensity: 0.35, color: '#ffffff' }); }
+  recolor();
   if (ME) { computeNear(); recolor(); if (!$('panel').hidden && !selId) nearList(); }
 }
 let fileLabel = '';
@@ -246,6 +294,7 @@ async function show(features, label, demo) {
   if (map.getSource('osm')) map.getSource('osm').setData(gj);
   else { map.addSource('osm', { type: 'geojson', data: gj }); addLayers(); }
   map.setLight({ anchor: 'map', position: [1.4, 200, 35], intensity: 0.35, color: '#ffffff' });
+  recolor();
   closePanel();
   $('start').hidden = true;
   $('bClose').hidden = false;
@@ -263,7 +312,7 @@ function goTo(f, select = true) {
 }
 
 // ---------- details panel ----------
-function closePanel() { $('panel').hidden = true; selId = ''; if (map.getLayer('bld')) recolor(); }
+function closePanel() { $('panel').hidden = true; document.body.classList.remove('side'); selId = ''; if (map.getLayer('u-bld')) recolor(); }
 
 function pick(f) {
   const p = f.properties;
@@ -304,21 +353,38 @@ function pick(f) {
   $('panel').innerHTML = `<button class="x" aria-label="Close details">✕</button>${ME ? '<button class="back">Back to nearby list</button>' : ''}${html}`;
   $('panel').querySelector('.x').onclick = closePanel;
   const bk = $('panel').querySelector('.back'); if (bk) bk.onclick = () => nearList();
-  $('panel').hidden = false;
+  $('panel').hidden = false; document.body.classList.add('side');
 }
 
 map.on('click', e => {
   if (pickMe) { pickMe = false; map.getCanvas().style.cursor = ''; setMe([e.lngLat.lng, e.lngLat.lat], null, 'where you tapped'); return; }
-  if (!map.getLayer('bld')) return;
-  const hit = map.queryRenderedFeatures(e.point, { layers: ['bld'] })[0] || map.queryRenderedFeatures(e.point, { layers: ['area', 'green'] }).find(f => f.properties.name);
+  const baseHit = map.getLayer('bld-base') && !(map.getLayer('u-bld') && map.queryRenderedFeatures(e.point, { layers: ['u-bld'] }).length) ? map.queryRenderedFeatures(e.point, { layers: ['bld-base'] })[0] : null;
+  if (baseHit) { const f = liveFor(baseHit); if (f) { pick(f); return; } }
+  if (!map.getLayer('u-bld')) { if (ME) nearList(); else closePanel(); return; }
+  const hit = map.queryRenderedFeatures(e.point, { layers: ['u-bld'] })[0] || map.queryRenderedFeatures(e.point, { layers: ['u-area', 'u-green'] }).find(f => f.properties.name);
   if (hit && byId.get(hit.properties._id)) pick(byId.get(hit.properties._id)); else if (ME) nearList(); else closePanel();
 });
+// Find (or make) our record for a base-map building that was tapped
+function liveFor(bf) {
+  const key = () => { if (bf.id != null) return 'b' + bf.id; const b = bbox(bf.geometry); return 'c' + ((b[0] + b[2]) / 2).toFixed(5) + ',' + ((b[1] + b[3]) / 2).toFixed(5); };
+  const k = key();
+  if (!live.has(k)) { const z = map.getZoom(); if (z >= 14) harvest(); }
+  if (!live.has(k)) {
+    const h = num(bf.properties && bf.properties.render_height), lv = h != null && h > 6 ? Math.max(1, Math.round(h / 3.2)) : null;
+    const props = { _k: 'building', _id: 'live/' + k, building: 'yes', _live: 1 };
+    if (lv) props['building:levels'] = String(lv);
+    live.set(k, { n: 1, f: { type: 'Feature', properties: props, geometry: bf.geometry } });
+    refresh();
+  }
+  return byId.get('live/' + k) || null;
+}
 const tip = $('tip');
 map.on('mousemove', e => {
-  if (!map.getLayer('bld')) return;
-  const f = map.queryRenderedFeatures(e.point, { layers: ['bld'] })[0];
+  const L = ['u-bld', 'bld-base'].filter(id => map.getLayer(id));
+  if (!L.length) return;
+  const f = map.queryRenderedFeatures(e.point, { layers: L })[0];
   map.getCanvas().style.cursor = f ? 'pointer' : '';
-  if (f) { const p = f.properties; tip.textContent = `${p.name || p._type} · ${p._lv} floor${p._lv == 1 ? '' : 's'}`; tip.style.left = e.originalEvent.clientX + 12 + 'px'; tip.style.top = e.originalEvent.clientY + 12 + 'px'; tip.hidden = false; }
+  if (f) { const p = f.properties, lv = p._lv || (num(p.render_height) > 6 ? Math.round(p.render_height / 3.2) : 2); tip.textContent = `${p.name || p._type || 'Building'} · ${lv} floor${lv == 1 ? '' : 's'}`; tip.style.left = e.originalEvent.clientX + 12 + 'px'; tip.style.top = e.originalEvent.clientY + 12 + 'px'; tip.hidden = false; }
   else tip.hidden = true;
 });
 map.on('mouseout', () => { tip.hidden = true; });
@@ -333,16 +399,46 @@ map.on('pitchend', () => { const on = map.getPitch() >= 5; $('b3d').classList.to
 $('bList').onclick = () => {
   listingMode = !listingMode;
   $('bList').classList.toggle('on', listingMode); $('bList').setAttribute('aria-pressed', listingMode);
-  $('bList').textContent = listingMode ? 'Sample listings on' : 'Show sample listings';
-  if (map.getLayer('bld')) recolor();
+  if (listingMode && map.getZoom() >= 14) harvest();
+  if (map.getLayer('u-bld')) recolor();
 };
-$('bHome').onclick = () => HOME && goTo(HOME);
-$('q').addEventListener('change', () => {
-  const v = $('q').value.trim().toLowerCase(); if (!v || !DATA) return;
-  const f = DATA.features.find(x => (x.properties.name || '').toLowerCase() === v) || DATA.features.find(x => x.properties._k !== 'road' && (x.properties.name || '').toLowerCase().includes(v));
-  if (f) goTo(f);
+$('bHome').onclick = () => { sheet(false); HOME && goTo(HOME); };
+const sheet = open => { $('sheet').hidden = !open; $('bLayers').classList.toggle('on', open); $('bLayers').setAttribute('aria-expanded', open); };
+$('bLayers').onclick = () => sheet($('sheet').hidden);
+addEventListener('keydown', e => { if (e.key === 'Escape') { sheet(false); $('results').hidden = true; } });
+map.on('movestart', () => sheet(false));
+// ---------- search: your named buildings first, then places in Bengaluru ----------
+const R = $('results');
+function showResults(list) {
+  R.innerHTML = list.map((r, i) => `<button type="button" data-i="${i}">${esc(r.t)}<small>${esc(r.s)}</small></button>`).join('');
+  R.hidden = !list.length;
+  R.querySelectorAll('button').forEach(b => b.onclick = () => { const r = list[+b.dataset.i]; R.hidden = true; $('q').blur(); r.go(); });
+}
+$('q').addEventListener('input', () => {
+  const v = $('q').value.trim().toLowerCase();
+  if (v.length < 2 || !DATA) { R.hidden = true; return; }
+  const hits = NAMES.filter(n => n.toLowerCase().includes(v)).slice(0, 5).map(n => ({ t: n, s: 'On your map', go: () => { const f = DATA.features.find(x => x.properties.name === n); if (f) goTo(f); } }));
+  showResults(hits);
 });
-$('bLoad').onclick = () => { $('start').hidden = false; $('bClose').hidden = !BASE && !fileFeats.length; $('msg').textContent = ''; $('bFile').focus(); };
+$('search').addEventListener('submit', async e => {
+  e.preventDefault();
+  const v = $('q').value.trim(); if (!v) return;
+  const mine = NAMES.filter(n => n.toLowerCase().includes(v.toLowerCase())).slice(0, 3).map(n => ({ t: n, s: 'On your map', go: () => { const f = DATA.features.find(x => x.properties.name === n); if (f) goTo(f); } }));
+  showResults(mine.concat([{ t: 'Searching places…', s: 'Bengaluru', go: () => { } }]));
+  let places = [];
+  try {
+    const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=in&bounded=1&viewbox=77.25,13.30,77.95,12.65&q=' + encodeURIComponent(v);
+    const r = await fetch(u, { headers: { 'Accept-Language': 'en' } });
+    if (r.ok) places = (await r.json()).map(p => ({ t: p.name || p.display_name.split(',')[0], s: p.display_name.split(',').slice(1, 3).join(',').trim(), go: () => {
+      const b = p.boundingbox ? p.boundingbox.map(Number) : null;
+      if (b) map.fitBounds([[b[2], b[0]], [b[3], b[1]]], { padding: 80, maxZoom: 17, bearing: map.getBearing(), duration: 900 });
+      else map.flyTo({ center: [+p.lon, +p.lat], zoom: 16 });
+    } }));
+  } catch (err) { }
+  showResults(mine.concat(places.length ? places : [{ t: 'No places found', s: 'Try another spelling', go: () => { } }]));
+});
+document.addEventListener('pointerdown', e => { if (!$('top').contains(e.target)) R.hidden = true; });
+$('bLoad').onclick = () => { sheet(false); $('start').hidden = false; $('bClose').hidden = !BASE && !fileFeats.length; $('msg').textContent = ''; $('bFile').focus(); };
 $('bClose').onclick = () => { $('start').hidden = true; };
 $('bFile').onclick = () => $('file').click();
 $('file').onchange = () => { const f = $('file').files[0]; if (f) readFile(f); $('file').value = ''; };
@@ -400,8 +496,8 @@ function setMe(c, acc, how) {
   if (map.getSource('me')) map.getSource('me').setData(gj);
   else {
     map.addSource('me', { type: 'geojson', data: gj });
-    map.addLayer({ id: 'me-ring', type: 'fill', source: 'me', filter: ['==', ['get', 'k'], 'ring'], paint: { 'fill-color': col, 'fill-opacity': 0.08 } }, 'bld');
-    map.addLayer({ id: 'me-edge', type: 'line', source: 'me', filter: ['==', ['get', 'k'], 'ring'], paint: { 'line-color': col, 'line-width': 2, 'line-dasharray': [3, 2] } }, 'bld');
+    map.addLayer({ id: 'me-ring', type: 'fill', source: 'me', filter: ['==', ['get', 'k'], 'ring'], paint: { 'fill-color': col, 'fill-opacity': 0.08 } }, 'u-bld');
+    map.addLayer({ id: 'me-edge', type: 'line', source: 'me', filter: ['==', ['get', 'k'], 'ring'], paint: { 'line-color': col, 'line-width': 2, 'line-dasharray': [3, 2] } }, 'u-bld');
     map.addLayer({ id: 'me-dot', type: 'circle', source: 'me', filter: ['==', ['get', 'k'], 'dot'], paint: { 'circle-color': col, 'circle-radius': 8, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } });
   }
   recolor();
@@ -445,7 +541,7 @@ function nearList() {
   P.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { radius = +b.dataset.r; setMe(ME.c, ME.acc, ME.how); });
   P.querySelector('[data-move]').onclick = () => { pickMe = true; map.getCanvas().style.cursor = 'crosshair'; hint('Tap the map where you are.'); };
   P.querySelectorAll('[data-i]').forEach(b => b.onclick = () => goTo(L[+b.dataset.i].f));
-  P.hidden = false;
+  P.hidden = false; document.body.classList.add('side');
 }
 
 function clearMe(close) {
@@ -453,7 +549,7 @@ function clearMe(close) {
   for (const id of ['me-dot', 'me-edge', 'me-ring']) if (map.getLayer(id)) map.removeLayer(id);
   if (map.getSource('me')) map.removeSource('me');
   $('bNear').textContent = 'Near me';
-  if (close) closePanel(); else if (map.getLayer('bld')) recolor();
+  if (close) closePanel(); else if (map.getLayer('u-bld')) recolor();
 }
 $('bNear').onclick = () => ME ? clearMe(true) : locate();
 
