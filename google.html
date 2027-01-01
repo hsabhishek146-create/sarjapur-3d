@@ -36,6 +36,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #from{font-size:12px;color:var(--mute);padding:0 8px 4px}
 #list{overflow:auto}
 #list .row{border-bottom:1px solid var(--soft);border-radius:0}
+#list .row.on{background:var(--soft)}
 #list em{font-style:normal;font-size:13px;color:var(--mute);flex:none}
 #align{position:fixed;left:12px;bottom:32px;z-index:7;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:10px;width:228px}
 #align select{width:100%;min-height:40px;margin-bottom:8px}
@@ -73,7 +74,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
 </div>
 <div id="msg" role="status" hidden></div>
-<script src="dsr3d.js?v=1798827015"></script>
+<script src="dsr3d.js?v=1798827495"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
@@ -117,7 +118,7 @@ function init() {
   const go = (center, zoom) => map.moveCamera({ center, zoom });
   const info = new google.maps.InfoWindow();
   import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
-    .then(THREE => { const dsr = addDsrTowers(map, THREE); wireAlign(map, dsr); model = dsr; model.show(towersOn); })
+    .then(THREE => { const dsr = addDsrTowers(map, THREE); wireAlign(map, dsr); model = dsr; model.show(towersOn); paint(); })
     .catch(e => { console.warn(e); msg('The 3D towers could not load: ' + e.message); });
   const home = new google.maps.Marker({ map, position: DSR, title: 'DSR Highland Greenz' });
   home.addListener('click', () => { info.setContent('<b>DSR Highland Greenz</b><br>Flat listings coming here.'); info.open(map, home); });
@@ -153,15 +154,65 @@ function init() {
     Health: ['hospital', 'pharmacy', 'doctor', 'dental_clinic'],
     Transit: ['bus_stop', 'bus_station', 'train_station', 'subway_station']
   };
+  const COLORS = { Shops: '#1f6fd6', Food: '#e07a1f', Schools: '#7a45d1', Health: '#d5313f', Transit: '#14806a' };
+  const hex = c => parseInt(c.slice(1), 16);
+  const pinIcon = (color, big) => ({ path: 'M12 23s-8-7.6-8-13.2a8 8 0 0 1 16 0C20 15.4 12 23 12 23z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 1.5, scale: big ? 2.3 : 1.5, anchor: new google.maps.Point(12, 23) });
+
+  // building outlines, fetched the first time something is highlighted
+  let outlines = null, shown = [], picked = null;
+  const loadOutlines = () => outlines || (outlines = fetch('buildings.json?v=1').then(r => { if (!r.ok) throw new Error('outlines ' + r.status); return r.json(); }).then(d => {
+    const open = a => { const ring = []; for (let i = 1; i < a.length; i += 2) ring.push([d.lat + a[i] * d.step, d.lon + a[i + 1] * d.step]);
+      const la = ring.map(p => p[0]), ln = ring.map(p => p[1]);
+      return { tag: a[0], ring, box: [Math.min(...la), Math.min(...ln), Math.max(...la), Math.max(...ln)], mid: [la.reduce((x, y) => x + y) / la.length, ln.reduce((x, y) => x + y) / ln.length] }; };
+    return { buildings: d.buildings.map(open), campuses: d.campuses.map(open) };
+  }).catch(e => { outlines = null; throw e; }));
+  const inside = (la, ln, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [x, y] = ring[j]; if ((a > la) !== (x > la) && ln < (y - b) * (la - a) / (x - a) + b) c = !c; } return c; };
+  const edge = (la, ln, ring) => { // metres to the nearest wall
+    const kx = 111320 * Math.cos(la * Math.PI / 180), P = ring.map(p => [(p[1] - ln) * kx, (p[0] - la) * 110540]); let best = 1e9;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, ay] = P[j], dx = P[i][0] - ax, dy = P[i][1] - ay, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1))); best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy)); }
+    return best;
+  };
+  const hit = (la, ln, o, pad = 0) => la >= o.box[0] - pad && la <= o.box[2] + pad && ln >= o.box[1] - pad && ln <= o.box[3] + pad;
+  function footprint(pos, k, data) {
+    const { lat, lng } = pos, campus = data.campuses.find(c => c.tag === k && hit(lat, lng, c) && inside(lat, lng, c.ring));
+    if (campus) return { campus, blocks: data.buildings.filter(b => hit(...b.mid, campus) && inside(...b.mid, campus.ring)) };
+    let best = null, far = 25; // Google often puts the point at the gate or shopfront
+    for (const b of data.buildings) if (hit(lat, lng, b, .0003)) { const d = inside(lat, lng, b.ring) ? 0 : edge(lat, lng, b.ring); if (d < far) { far = d; best = b; } }
+    return { campus: null, blocks: best ? [best] : [] };
+  }
+  function paint() {
+    if (!model) return;
+    const list = [], seen = new Map();
+    for (const s of shown) if (s.area) {
+      const strong = s === picked, color = hex(COLORS[s.kind]);
+      for (const [o, flat] of [[s.area.campus, true], ...s.area.blocks.map(b => [b, false])]) if (o) {
+        if (seen.has(o)) { if (strong) seen.get(o).strong = true; continue; }
+        const item = { ring: o.ring, height: flat ? 0 : (o.tag || (s.kind === 'Schools' ? 13 : 10)) + 1, color, flat, strong };
+        seen.set(o, item); list.push(item);
+      }
+    }
+    model.highlight(list);
+  }
+  // put a point in the clear part of the map, above the open list
+  const view = (c, zoom) => {
+    const t = Math.min(map.getTilt() || 0, 60) * Math.PI / 180, a = (map.getHeading() || 0) * Math.PI / 180;
+    const m = innerHeight * .2 * 156543 * Math.cos(c.lat * Math.PI / 180) / 2 ** zoom / Math.cos(t);
+    map.moveCamera({ zoom, center: { lat: c.lat - m * Math.cos(a) / 110540, lng: c.lng - m * Math.sin(a) / (111320 * Math.cos(c.lat * Math.PI / 180)) } });
+  };
+  const fit = list => {
+    const la = list.map(p => p.lat), ln = list.map(p => p.lng), c = { lat: (Math.min(...la) + Math.max(...la)) / 2, lng: (Math.min(...ln) + Math.max(...ln)) / 2 };
+    const r = Math.max(120, ...list.map(p => away(c, p)));
+    view(c, Math.max(13, Math.min(18, Math.log2(156543 * Math.cos(c.lat * Math.PI / 180) * Math.min(innerWidth * .8, innerHeight * .55) / (2 * r)))));
+  };
   let kind = 'Shops', me = null, pins = [], asked = 0;
   const cache = {};
   const away = (a, b) => Math.hypot((a.lat - b.lat) * 110540, (a.lng - b.lng) * 111320 * Math.cos(a.lat * Math.PI / 180));
   const note = t => { const d = document.createElement('div'); d.className = 'row'; d.textContent = t; el('list').replaceChildren(d); };
-  const clearPins = () => { pins.forEach(m => m.setMap(null)); pins = []; };
+  const clearPins = () => { pins.forEach(m => m.setMap(null)); pins = []; shown = []; picked = null; info.close(); paint(); };
   async function showNearby() {
     const at = me || DSR, id = ++asked, key = kind + at.lat.toFixed(3) + at.lng.toFixed(3);
     [...el('chips').children].forEach(c => c.classList.toggle('on', c.textContent === kind));
-    el('from').textContent = (me ? 'Around your location' : 'Around DSR Highland Greenz') + ', within 1.5 km';
+    el('from').textContent = (me ? 'Around your location' : 'Around DSR Highland Greenz') + ', within 1.5 km' + (kind === 'Transit' ? '' : '. Highlights: © OpenStreetMap contributors');
     clearPins(); note('Searching…');
     try {
       if (!cache[key]) {
@@ -184,12 +235,21 @@ function init() {
         text.append(p.displayName, small);
         far.textContent = d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km';
         row.append(text, far);
-        const pin = new google.maps.Marker({ map, position: pos, title: p.displayName });
-        const open = () => { const b = document.createElement('b'); b.textContent = p.displayName; info.setContent(b); info.open(map, pin); };
+        const color = COLORS[kind], pin = new google.maps.Marker({ map, position: pos, title: p.displayName, icon: pinIcon(color) });
+        const spot = { kind, pos, pin, row, area: null }; shown.push(spot);
+        const open = () => { const b = document.createElement('b'); b.textContent = p.displayName; info.setContent(b); info.open(map, pin);
+          if (picked) { picked.pin.setIcon(pinIcon(color)); picked.pin.setZIndex(1); picked.row.classList.remove('on'); }
+          picked = spot; pin.setIcon(pinIcon(color, true)); pin.setZIndex(99); row.classList.add('on'); paint(); };
         pin.addListener('click', open); pins.push(pin);
-        row.onclick = () => { go(pos, 18); open(); };
+        row.onclick = () => { view(pos, 18); open(); };
         return row;
       }));
+      fit([at, ...shown.map(s => s.pos)]);
+      if (kind !== 'Transit') loadOutlines().then(data => {
+        if (id !== asked) return;
+        for (const s of shown) s.area = footprint(s.pos, s.kind, data);
+        paint();
+      }).catch(e => console.warn(e));
     } catch (e) { console.warn(e); if (id === asked) {
       const why = String(e && e.message || e);
       note(/not been used|disabled|not enabled|SERVICE_DISABLED/i.test(why) ? 'Places API (New) is switched off in your Google Cloud project.'
