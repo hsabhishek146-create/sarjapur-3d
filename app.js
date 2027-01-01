@@ -210,6 +210,7 @@ let ready = new Promise(r => map.on('load', r)).then(async () => {
         'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, 0.95], 'fill-extrusion-vertical-gradient': true } }, lbl);
     map.setLight({ anchor: 'map', position: [1.4, 200, 35], intensity: 0.35, color: '#ffffff' });
     addGob();
+    addHeights();
   } catch (e) {
     console.warn('Base map unavailable', e);
   }
@@ -228,6 +229,32 @@ function addGob() {
       paint: { 'fill-extrusion-color': '#F4F1EA', 'fill-extrusion-height': GOB_H, 'fill-extrusion-base': 0,
         'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.6, 0.92], 'fill-extrusion-vertical-gradient': true } }, 'bld-base');
   } catch (e) { console.warn('Extra buildings unavailable', e); }
+}
+
+// ---------- real heights: sarjapur-heights.geojson made by the Colab notebook, if it's in the repo ----------
+let HGT = null;
+async function addHeights() {
+  try {
+    const r = await fetch('sarjapur-heights.geojson', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const gj = await r.json();
+    if (!gj || !gj.features || !gj.features.length) return;
+    HGT = { box: gj.bbox || null };
+    gj.features.forEach((f, i) => { f.properties._hid = i; });
+    map.addSource('hgt', { type: 'geojson', data: gj, attribution: 'Heights: Google Open Buildings 2.5D' });
+    map.addLayer({ id: 'hgt-3d', type: 'fill-extrusion', source: 'hgt', minzoom: 13,
+      paint: { 'fill-extrusion-color': '#FBFAF6', 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0,
+        'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, 0.95], 'fill-extrusion-vertical-gradient': true } }, 'bld-base');
+    // inside the area with real heights, the estimated outlines would only double up
+    const sync = () => {
+      if (!map.getLayer('gob-3d') || !HGT.box) return;
+      const c = map.getCenter(), b = HGT.box, inside = c.lng > b[0] && c.lng < b[2] && c.lat > b[1] && c.lat < b[3];
+      const want = inside || !$('bGob').classList.contains('on') ? 'none' : 'visible';
+      if (map.getLayoutProperty('gob-3d', 'visibility') !== want) map.setLayoutProperty('gob-3d', 'visibility', want);
+    };
+    HGT.sync = sync; map.on('moveend', sync); sync();
+    $('ver').textContent += ' · real heights loaded';
+  } catch (e) { console.warn('No real heights file', e); }
 }
 
 // Recolour the base map's own layers into the paper palette
@@ -342,6 +369,7 @@ function pick(f) {
   if (p._k === 'building') {
     add('Floors', p._gob ? `${p._lv} (estimated from the outline size)` : p._est ? `${p._lv} (estimated, not in OpenStreetMap yet)` : p._lv);
     if (p._gob) add('Outline', 'Google Open Buildings');
+    if (p._real) add('Height source', 'Google Open Buildings 2.5D, 2023');
     add('Height', `${Math.round(p._h)} m${p._est || p.height == null ? ' (from floors)' : ''}`);
     add('Block or number', p.ref || p['addr:housenumber'] || p['addr:unit']);
     add('Address', addr);
@@ -378,10 +406,21 @@ map.on('click', e => {
   if (baseHit) { const f = liveFor(baseHit); if (f) { pick(f); return; } }
   const gobHit = !baseHit && map.getLayer('gob-3d') && map.getLayoutProperty('gob-3d', 'visibility') !== 'none' && !(map.getLayer('u-bld') && map.queryRenderedFeatures(e.point, { layers: ['u-bld'] }).length) ? map.queryRenderedFeatures(e.point, { layers: ['gob-3d'] })[0] : null;
   if (gobHit) { const f = gobFor(gobHit); if (f) { pick(f); return; } }
+  const hHit = !baseHit && !gobHit && map.getLayer('hgt-3d') && !(map.getLayer('u-bld') && map.queryRenderedFeatures(e.point, { layers: ['u-bld'] }).length) ? map.queryRenderedFeatures(e.point, { layers: ['hgt-3d'] })[0] : null;
+  if (hHit) { const f = hgtFor(hHit); if (f) { pick(f); return; } }
   if (!map.getLayer('u-bld')) { if (ME) nearList(); else closePanel(); return; }
   const hit = map.queryRenderedFeatures(e.point, { layers: ['u-bld'] })[0] || map.queryRenderedFeatures(e.point, { layers: ['u-area', 'u-green'] }).find(f => f.properties.name);
   if (hit && byId.get(hit.properties._id)) pick(byId.get(hit.properties._id)); else if (ME) nearList(); else closePanel();
 });
+function hgtFor(bf) {
+  const k = 'h' + bf.properties._hid;
+  if (!live.has(k)) {
+    const h = num(bf.properties.h) || 6;
+    live.set(k, { n: 1, f: { type: 'Feature', properties: { _k: 'building', _id: 'live/' + k, building: 'yes', _live: 1, _real: 1, height: String(h), 'building:levels': String(Math.max(1, Math.round(h / 3.2))) }, geometry: bf.geometry } });
+    refresh();
+  }
+  return byId.get('live/' + k) || null;
+}
 function gobFor(bf) {
   const b = bbox(bf.geometry), k = 'g' + ((b[0] + b[2]) / 2).toFixed(5) + ',' + ((b[1] + b[3]) / 2).toFixed(5);
   if (!live.has(k)) {
@@ -408,7 +447,7 @@ function liveFor(bf) {
 }
 const tip = $('tip');
 map.on('mousemove', e => {
-  const L = ['u-bld', 'bld-base', 'gob-3d'].filter(id => map.getLayer(id));
+  const L = ['u-bld', 'bld-base', 'gob-3d', 'hgt-3d'].filter(id => map.getLayer(id));
   if (!L.length) return;
   const f = map.queryRenderedFeatures(e.point, { layers: L })[0];
   map.getCanvas().style.cursor = f ? 'pointer' : '';
@@ -435,6 +474,7 @@ $('bGob').onclick = () => {
   const on = !$('bGob').classList.contains('on');
   $('bGob').classList.toggle('on', on); $('bGob').setAttribute('aria-pressed', on);
   if (map.getLayer('gob-3d')) map.setLayoutProperty('gob-3d', 'visibility', on ? 'visible' : 'none');
+  if (HGT && HGT.sync) HGT.sync();
 };
 const sheet = open => { $('sheet').hidden = !open; $('bLayers').classList.toggle('on', open); $('bLayers').setAttribute('aria-expanded', open); };
 $('bLayers').onclick = () => sheet($('sheet').hidden);
