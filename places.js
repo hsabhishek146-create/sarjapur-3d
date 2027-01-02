@@ -101,7 +101,7 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
     }); here.style.width = '100%';
     panelWith(head(land ? 'Where is your land?' : 'Where is your building?', 'Move the map and tap the exact spot.'), here); tapping = true; topView();
   }
-  const loadOutlines = () => outlines || (outlines = fetch('outlines.json?v=1').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { outlines = null; throw e; }));
+  const loadOutlines = () => outlines || (outlines = fetch('outlines.json?v=2').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { outlines = null; throw e; }));
   async function tapAt(ll) {
     if (!tapping || !draft) return false; tapping = false;
     let at = null;

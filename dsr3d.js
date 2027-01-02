@@ -174,7 +174,7 @@ function addDsrTowers(map, THREE) {
     spots.push({ x: c.x, y: c.y, w: s.x * .5, d: s.y * .5, turn: 0, more: 0 });
     city.clear(spots); Object.values(placed).forEach(g => { g.userData.cut.visible = !inCity(g.userData.at); }); overlay.requestRedraw();
   };
-  const loadCity = () => { if (cityAsked) return; cityAsked = true; fetch('city.json?v=1').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  const loadCity = () => { if (cityAsked) return; cityAsked = true; fetch('city.json?v=2').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
     city = makeCity(THREE, d, ORIGIN, KX, KY); if (scene) scene.add(city.group); refit();
   }).catch(e => { cityAsked = false; console.warn('neighbourhood', e); }); };
   let anchor = { ...ORIGIN }, ax = KX;
@@ -245,7 +245,7 @@ function addDsrTowers(map, THREE) {
     // Resetting before the draw would switch away from that surface.
     overlay.requestRedraw();
     const st = gl.getParameter(gl.STENCIL_BITS) > 0; cutMats.forEach(m => { m.stencilWrite = st; }); cutFront.visible = st;
-    if (city) { const z = map.getZoom(); city.group.visible = cityOn && map.getMapTypeId() === 'roadmap' && z > 14.6; city.wipe.position.z = Math.max(.5, .5 * 2 ** ((17.5 - z) * .8)); } // higher when far away, where depth is less exact
+    if (city) { const z = map.getZoom(); city.group.visible = cityOn && map.getMapTypeId() === 'roadmap' && z > 14.8; const c = map.getCenter(); if (city.group.visible && c) city.focus((c.lng() - ORIGIN.lng) * KX, (c.lat() - ORIGIN.lat) * KY, Math.min(6000, Math.max(1000, 1400 * 2 ** (17 - z)))); }
     renderer.render(cutScene, camera2);
     renderer.render(scene, camera);
     renderer.render(scene2, camera2);
