@@ -141,10 +141,10 @@ button.row:active,.row.on.pick{background:var(--soft)}
   <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
 </div>
 <div id="msg" role="status" hidden></div>
-<script src="dsr3d.js?v=1798882479"></script>
-<script src="flats.js?v=1798882479"></script>
-<script src="building.js?v=1798882479"></script>
-<script src="places.js?v=1798882479"></script>
+<script src="dsr3d.js?v=1798883446"></script>
+<script src="flats.js?v=1798883446"></script>
+<script src="building.js?v=1798883446"></script>
+<script src="places.js?v=1798883446"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
@@ -244,7 +244,7 @@ function init() {
     closeOthers: () => { if (flats.isOpen()) flats.close(); for (const s of ['nearby', 'layers', 'search']) el(s).hidden = true; for (const b of ['bNear', 'bLayers', 'bSearch']) { el(b).classList.remove('on'); el(b).setAttribute('aria-expanded', false); } asked++; clearPins(); },
     topView: () => { const c = map.getCenter().toJSON(), z = Math.max(18.5, map.getZoom()); halt(); fly(c, z, 0, 0); },
     flyTo: (p, high, front) => { const c = clear(), z = Math.max(17.5, Math.min(20.8, Math.log2(156543 * Math.cos(p.lat * Math.PI / 180) * Math.min(c.w * .5, c.h * .55) / Math.max(p.w, p.d, (high || 10) * 1.05)))), head = front ? ((25 - p.turn) % 360 + 360) % 360 : map.getTilt() < 20 ? 20 : map.getHeading() || 0; halt(); fly(above(p, z, 60, head, Math.min(20, high / 2)), z, 60, head); },
-    locate: () => findMe(),
+    locate: () => findMe(), flyToTop: p => { halt(); fly(above(p, 19.5, 0, 0), 19.5, 0, 0); },
     nearby: p => { around = p; sheet('nearby'); showNearby(); } });
   el('add').onclick = () => places.start();
   const sheet = name => {

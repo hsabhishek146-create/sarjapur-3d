@@ -1,7 +1,7 @@
 // Places people list: shown as 3D buildings on the map. Kept on this device (localStorage) until there is a database;
 // "Copy link" carries the whole listing, so it also opens on other phones.
 const STUDIO = 'https://claude.ai/artifact/AbKhqtdHa5qtvCq1BsrrWC';
-function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, nearby, locate }) {
+function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, nearby, locate, flyToTop }) {
   const mk = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; if (tag === 'button') e.type = 'button'; e.append(...kids); return e; };
   const btn = (cls, text, f) => { const b = mk('button', cls, text); b.onclick = f; return b; };
   const rupees = n => '₹' + n.toLocaleString('en-IN');
@@ -13,7 +13,7 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
     const l = p.l || {}, at = p.at;
     return { id: String(p.id || Date.now().toString(36)).replace(/\W/g, '').slice(0, 20), r: cleanRecipe(p.r),
       l: { deal: l.deal === 'sale' ? 'sale' : 'rent', type: ['Home', 'Shop', 'Office', 'Whole building', 'Land'].includes(l.type) ? l.type : 'Home', floor: l.floor == null ? null : Math.round(num(l.floor, 0, 39, 0)), price: num(l.price, 0, 1e11, 0), size: num(l.size, 0, 1e7, 0), bhk: Math.round(num(l.bhk, 0, 9, 0)), phone: String(l.phone || '').replace(/\D/g, '').slice(0, 15), name: String(l.name || '').slice(0, 60), ai: !!l.ai },
-      at: at && Number.isFinite(at.lat) && Number.isFinite(at.lng) ? { lat: num(at.lat, -85, 85, 0), lng: num(at.lng, -180, 180, 0), turn: num(at.turn, -720, 720, 0), w: num(at.w, 3, 120, 10), d: num(at.d, 3, 120, 10) } : null, photo: /^data:image\/jpeg;base64,/.test(p.photo) ? p.photo : '' };
+      at: at && Number.isFinite(at.lat) && Number.isFinite(at.lng) ? { lat: num(at.lat, -85, 85, 0), lng: num(at.lng, -180, 180, 0), turn: num(at.turn, -720, 720, 0), w: num(at.w, 3, 120, 10), d: num(at.d, 3, 120, 10), clear: num(at.clear, 0, 40, 6) } : null, photo: /^data:image\/jpeg;base64,/.test(p.photo) ? p.photo : '' };
   };
   const KEY = 'romPlaces'; let list = [], THREE = null, dsr = null, draft = null, tapping = false, open = null, outlines = null, tags = {};
   try { list = (JSON.parse(localStorage.getItem(KEY)) || []).map(clean).filter(p => p.at); } catch (e) { }
@@ -94,26 +94,26 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
   }
   function ask() {
     tapping = true; document.body.classList.add('placing'); const land = draft.l.type === 'Land';
-    const here = btn('ask', 'Use my current location', async () => {
+    const here = btn('call', 'Go to my location', async () => {
       const p = draft; here.disabled = true; here.textContent = 'Finding you…';
-      try { const at = await locate(); if (draft === p && tapping) { await tapAt(at, 20); if (at.off > 40) msg(`Your phone is only sure to about ${Math.round(at.off)} m. Use the arrows or Tap again to correct it.`); } }
-      catch (e) { if (draft !== p) return; here.disabled = false; here.textContent = 'Use my current location'; msg(e && e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings, or tap the map.' : 'Could not find you. Move the map and tap the spot.'); }
+      try { const at = await locate(); if (draft !== p || !tapping) return; flyToTop(at); panel.querySelector('.ftitle b').textContent = draft.l.type === 'Land' ? 'Now tap your land' : 'Now tap your building'; here.disabled = false; here.textContent = 'Go to my location again'; if (at.off > 40) msg(`The blue dot can be up to ${Math.round(at.off)} m off. Tap the right building.`); }
+      catch (e) { if (draft !== p) return; here.disabled = false; here.textContent = 'Go to my location'; msg(e && e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings, or tap the map.' : 'Could not find you. Move the map and tap the spot.'); }
     }); here.style.width = '100%';
-    panelWith(head(land ? 'Where is your land?' : 'Where is your building?', 'Use your location, or move the map and tap it.'), here); tapping = true; topView();
+    panelWith(head(land ? 'Where is your land?' : 'Where is your building?', 'Move the map and tap the exact spot.'), here); tapping = true; topView();
   }
   const loadOutlines = () => outlines || (outlines = fetch('outlines.json?v=1').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { outlines = null; throw e; }));
-  async function tapAt(ll, reach = 5) {
+  async function tapAt(ll) {
     if (!tapping || !draft) return false; tapping = false;
     let at = null;
     if (draft.l.type !== 'Land') try {
-      const o = await loadOutlines(), X = (ll.lng - o.lon) * o.kx, Z = -(ll.lat - o.lat) * o.ky; let far = reach;
+      const o = await loadOutlines(), X = (ll.lng - o.lon) * o.kx, Z = -(ll.lat - o.lat) * o.ky; let far = 5;
       for (const b of o.b) { const dx = X - b[0] / 2, dz = Z - b[1] / 2; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) continue;
         const a = b[4] * Math.PI / 180, u = dx * Math.cos(a) - dz * Math.sin(a), v = dx * Math.sin(a) + dz * Math.cos(a), out = Math.hypot(Math.max(0, Math.abs(u) - b[2] / 20), Math.max(0, Math.abs(v) - b[3] / 20));
-        if (out < far) { far = out; at = { lat: o.lat - b[1] / 2 / o.ky, lng: o.lon + b[0] / 2 / o.kx, turn: b[4], w: Math.max(4, b[2] / 10 + .8), d: Math.max(4, b[3] / 10 + .8) }; } }
+        if (out < far) { far = out; at = { lat: o.lat - b[1] / 2 / o.ky, lng: o.lon + b[0] / 2 / o.kx, turn: b[4], w: Math.max(4, b[2] / 10 + .8), d: Math.max(4, b[3] / 10 + .8), clear: 6 }; } }
     } catch (e) { console.warn(e); }
     if (!draft) return true;
     msg(''); const side = draft.l.type === 'Land' ? Math.min(60, Math.max(9, Math.sqrt((draft.l.size || 1200) * .0929))) : 0;
-    draft.at = at || { lat: ll.lat, lng: ll.lng, turn: 0, w: side || draft.r.width, d: side || draft.r.depth }; draft.found = !!at; confirm(true); return true;
+    draft.at = at || { clear: 6, lat: ll.lat, lng: ll.lng, turn: 0, w: side || draft.r.width, d: side || draft.r.depth }; draft.found = !!at; confirm(true); return true;
   }
   const redraw = rise => { dsr.take(draft.id); put(draft, rise); };
   function confirm(rise) {
@@ -122,9 +122,10 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
     const named = (b, label) => { b.setAttribute('aria-label', label); return b; }, size = k => ch(a => { a.w *= k; a.d *= k; });
     const tools = mk('div', 'ptools', named(btn('', '⟲', ch(a => { a.turn += 5; })), 'Turn left'), named(btn('', '↑', move(0, 1)), 'Move up'), named(btn('', '⟳', ch(a => { a.turn -= 5; })), 'Turn right'), btn('', 'Bigger', size(1.07)),
       named(btn('', '←', move(-1, 0)), 'Move left'), named(btn('', '↓', move(0, -1)), 'Move down'), named(btn('', '→', move(1, 0)), 'Move right'), btn('', 'Smaller', size(.935)),
-      btn('', 'Wider', ch(a => { a.w += 1; })), btn('', 'Deeper', ch(a => { a.d += 1; })), btn('two', 'Change front', ch(a => { a.turn += 90; [a.w, a.d] = [a.d, a.w]; })));
+      btn('', 'Wider', ch(a => { a.w += 1; })), btn('', 'Deeper', ch(a => { a.d += 1; })), btn('two', 'Change front', ch(a => { a.turn += 90; [a.w, a.d] = [a.d, a.w]; })),
+      btn('two', 'Hide more grey', ch(a => { a.clear = Math.min(40, a.clear + 2); })), btn('two', 'Hide less grey', ch(a => { a.clear = Math.max(0, a.clear - 2); })));
     const save = btn('ask', 'Save listing', () => { const p = draft; draft = null; delete p.found; delete p.old; list.push(p); store(); show(p); });
-    panelWith(head('Is this right?', 'Move or widen it until it covers the grey block.'), tools, mk('div', 'fask', save, btn('call', 'Tap again', () => { dsr.take(draft.id); draft.at = null; ask(); })));
+    panelWith(head('Is this right?', 'Move it into place. Hide any grey that is left.'), tools, mk('div', 'fask', save, btn('call', 'Tap again', () => { dsr.take(draft.id); draft.at = null; ask(); })));
     redraw(rise); flyTo(draft.at, draft.high, true);
   }
   // one listing

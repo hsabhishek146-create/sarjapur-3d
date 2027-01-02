@@ -155,8 +155,17 @@ function addDsrTowers(map, THREE) {
   const placed = {}, others = new THREE.Group(); // listed places, each with a hidden mesh named place:<id> for taps
   others.rotation.x = Math.PI / 2;
   // listed places are measured from a point near the middle of the view, so they sit correctly in any city, not only near DSR
+  // Google's own grey block is taken away only inside a building's spot; every other Google building still hides or is hidden
+  // by ours as it should. A "cut" is a tall box starting just above the ground. Front faces mark the pixels where the box begins
+  // in front of what Google drew; back faces then repaint those where Google's surface is inside the box, and push its depth back.
+  const LAND = '#F7F7F7', B = 0x80, cutScene = new THREE.Scene(), cutGroup = new THREE.Group(); let cutNo = 0, dsrCut = false;
+  cutGroup.rotation.x = Math.PI / 2;
+  const cutFront = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: B, stencilFuncMask: B, stencilWriteMask: B, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  const cutBack = new THREE.MeshBasicMaterial({ color: LAND, side: THREE.BackSide, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: B, stencilFuncMask: B, stencilWriteMask: B, stencilFunc: THREE.EqualStencilFunc, stencilZFail: THREE.ZeroStencilOp, stencilZPass: THREE.ZeroStencilOp });
+  const cutMats = [cutFront, cutBack];
+  const makeCut = geo => { const g = new THREE.Group(), n = -5000 + cutNo++ * 2; cutMats.forEach((m, i) => { const q = new THREE.Mesh(geo, m); q.renderOrder = n + i; q.frustumCulled = false; g.add(q); }); return g; };
   let anchor = { ...ORIGIN }, ax = KX;
-  const seat = g => { const at = g.userData.at; g.position.set((at.lng - anchor.lng) * ax, 0, -(at.lat - anchor.lat) * KY); g.rotation.y = at.turn * Math.PI / 180; };
+  const seat = g => { const at = g.userData.at; for (const o of [g, g.userData.cut]) { o.position.set((at.lng - anchor.lng) * ax, 0, -(at.lat - anchor.lat) * KY); o.rotation.y = at.turn * Math.PI / 180; } };
   const reanchor = () => {
     const c = map.getCenter(), lat = c.lat(), lng = c.lng();
     if (Math.hypot((lat - anchor.lat) * KY, (lng - anchor.lng) * ax) < 1000) return;
@@ -203,7 +212,14 @@ function addDsrTowers(map, THREE) {
   overlay.onAdd = () => {
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(); scene2 = new THREE.Scene(); camera2 = new THREE.PerspectiveCamera();
     for (const s of [scene, scene2]) { s.add(new THREE.AmbientLight(0xffffff, 2.0)); const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-0.4, -0.8, 1); s.add(sun); }
-    scene.add(model); scene2.add(others);
+    scene.add(model); scene2.add(others); cutGroup.removeFromParent(); cutScene.add(cutGroup);
+    if (!dsrCut) {
+      dsrCut = true;
+      for (const o of Object.values(items)) if (o.t) { // the towers' own cuts, following the Align tool
+        const sh = new THREE.Shape(o.t.map(([x, z]) => { const dx = x - o.cx, dz = z - o.cz, d = Math.hypot(dx, dz); return new THREE.Vector2(x + dx / d * 7, -(z + dz / d * 7)); }));
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: 70, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); geo.translate(0, .35, 0); o.inner.add(makeCut(geo));
+      }
+    }
   };
   overlay.onContextRestored = ({ gl }) => {
     renderer = new THREE.WebGLRenderer({ canvas: gl.canvas, context: gl, ...gl.getContextAttributes() });
@@ -215,8 +231,8 @@ function addDsrTowers(map, THREE) {
     // As in Google's example: draw on whatever surface the map has bound, then hand the state back.
     // Resetting before the draw would switch away from that surface.
     overlay.requestRedraw();
-    // forget how near Google's own grey blocks are, so they never cut through our buildings
-    gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
+    const st = gl.getParameter(gl.STENCIL_BITS) > 0; cutMats.forEach(m => { m.stencilWrite = st; }); cutFront.visible = st;
+    renderer.render(cutScene, camera2);
     renderer.render(scene, camera);
     renderer.render(scene2, camera2);
     renderer.resetState();
@@ -237,8 +253,10 @@ function addDsrTowers(map, THREE) {
     reset(name) { state[name] = [...(DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); save(); overlay.requestRedraw(); },
     pickAt, band: showBand, where: place0, onframe(f) { frame = f; },
     onproject(f) { onproject = f; },
-    take(id) { const g = placed[id]; if (!g) return; g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); delete placed[id]; overlay.requestRedraw(); },
-    put(id, g, at) { this.take(id); g.userData.at = at; seat(g); placed[id] = g; others.add(g); overlay.requestRedraw(); },
+    take(id) { const g = placed[id]; if (!g) return; g.removeFromParent(); g.userData.cut.removeFromParent(); g.userData.cut.children[0].geometry.dispose(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); delete placed[id]; overlay.requestRedraw(); },
+    put(id, g, at) { this.take(id); g.userData.at = at;
+      const m = at.clear ?? 6, geo = new THREE.BoxGeometry(at.w + m * 2, 80, at.d + m * 2); geo.translate(0, 40.35, 0);
+      g.userData.cut = makeCut(geo); cutGroup.add(g.userData.cut); seat(g); placed[id] = g; others.add(g); overlay.requestRedraw(); },
     show(on) { model.visible = on; overlay.requestRedraw(); },
     values: () => JSON.stringify(Object.fromEntries(Object.entries(state).filter(([, s]) => s[0] || s[1] || s[2] || s[3] !== 1)))
   };
