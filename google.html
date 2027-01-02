@@ -187,8 +187,12 @@ function wireAlign(map, dsr) {
 }
 
 function init() {
+  // start where this phone last was; a shared listing link opens on the listing instead
+  const shared = location.hash.startsWith('#new=');
+  let start = DSR;
+  try { const a = JSON.parse(localStorage.getItem('romAt')); if (!shared && a && Math.abs(a.lat) <= 85 && Math.abs(a.lng) <= 180) start = { lat: a.lat, lng: a.lng }; } catch (e) { }
   const map = new google.maps.Map(document.getElementById('map'), {
-    center: DSR, zoom: 17.8, tilt: 60, heading: 20, gestureHandling: 'greedy',
+    center: start, zoom: 17.8, tilt: 60, heading: 20, gestureHandling: 'greedy',
     disableDefaultUI: true,
     ...(MAP_ID ? { mapId: MAP_ID } : {})
   });
@@ -466,7 +470,7 @@ function init() {
   } catch (e) { msg('Search is unavailable. Check that Places API (New) is enabled.'); }
 
   // my location
-  let dot = null, ring = null, watch = null;
+  let dot = null, ring = null, watch = null, quiet = false;
   // one good position for listing "here"; also shows the blue dot
   const findMe = () => new Promise((ok, no) => {
     if (!navigator.geolocation) return no({ code: 0 });
@@ -478,7 +482,7 @@ function init() {
   const near = () => Math.min(20, Math.max(18, map.getZoom() || 18)); // always zoom in, never out
   const located = pos => {
     const at = { lat: pos.coords.latitude, lng: pos.coords.longitude }, first = !me;
-    msg(''); me = at; el('me').classList.add('on');
+    if (!quiet) msg(''); me = at; try { localStorage.setItem('romAt', JSON.stringify(at)); } catch (e) { } el('me').classList.add('on');
     if (!dot) {
       ring = new google.maps.Circle({ map, strokeWeight: 0, fillColor: '#1a73e8', fillOpacity: 0.15, clickable: false });
       dot = new google.maps.Marker({ map, clickable: false, title: 'You are here', icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
@@ -487,17 +491,20 @@ function init() {
     if (follow) toMe(first ? near() : flight ? goal : map.getZoom());
     if (first && !el('nearby').hidden) showNearby(true); // list around the person, without moving the map away
   };
-  const failed = e => { if (!me || e.code === 1) msg(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings.' : 'Could not get your location. Try again.'); };
+  const failed = e => { if (quiet) return; if (!me || e.code === 1) msg(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings.' : 'Could not get your location. Try again.'); };
   map.addListener('dragstart', halt);
   for (const t of ['pointerdown', 'wheel']) document.getElementById('map').addEventListener(t, () => { if (!orbit) halt(); }, { passive: true, capture: true });
-  el('me').onclick = () => {
-    if (!navigator.geolocation) return msg('This browser cannot share location.');
-    if (me) toMe(near()); else { follow = true; msg('Finding your location…'); }
+  const locateMe = opening => {
+    quiet = opening; // on opening, stay silent if location is off: the map just stays where it is
+    if (!navigator.geolocation) return quiet || msg('This browser cannot share location.');
+    if (me) toMe(near()); else { follow = true; if (!quiet) msg('Finding your location…'); }
     // a quick rough fix first, then the precise one
     if (!me) navigator.geolocation.getCurrentPosition(p => { if (!me) located(p); }, () => {}, { maximumAge: 60000, timeout: 8000 });
     if (watch != null) navigator.geolocation.clearWatch(watch);
     watch = navigator.geolocation.watchPosition(located, failed, { enableHighAccuracy: true, timeout: 20000 });
   };
+  el('me').onclick = () => locateMe(false);
+  if (!shared) locateMe(true);
 }
 </script>
 <script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY&loading=async&libraries=places&v=weekly&callback=init" onerror="msg('Google Maps could not load. Check your connection.')"></script>
