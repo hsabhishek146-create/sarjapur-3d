@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="only light">
 <title>RentOnMaps · List. Buy. Rent.</title>
 <meta name="description" content="Maps take you to your place. This one finds it. Homes, shops, offices and land on a 3D map.">
@@ -12,6 +12,9 @@
 :root{color-scheme:only light;--panel:#fff;--ink:#1D2329;--mute:#5D6670;--line:#E2E6EA;--soft:#F1F4F7;--acc:#1A66D0;--tint:#E4EEFC;--sale:#B4552A;--rent:#2F5F96;--k:var(--acc);--shade:0 1px 2px rgba(20,30,40,.14),0 6px 20px rgba(20,30,40,.16)}
 *{box-sizing:border-box;min-width:0}
 html,body,#map{height:100%;margin:0}
+/* two fingers zoom the map, never the page: a zoomed page pushes the buttons off the screen */
+html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
+#dock,#me,#look,#add,#align{touch-action:none}
 body{font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:#fff;overflow:hidden}
 button,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:12px}
@@ -75,7 +78,7 @@ button.row:active,.row.on.pick{background:var(--soft)}
 .tag{position:absolute;transform:translate(-50%,-100%);background:var(--panel);color:var(--ink);border-radius:12px;padding:8px 12px;font:600 14px/1.35 Inter,system-ui,sans-serif;width:max-content;max-width:240px;text-align:center;box-shadow:var(--shade)}
 .tag small,.tag div{font-weight:400;font-size:13px;color:var(--mute);display:block}
 #badges{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-.badge{position:absolute;left:0;top:0;pointer-events:auto;min-height:28px;display:flex;align-items:center;gap:3px;padding:3px 4px 3px 9px;border:0;border-radius:14px;font-size:12px;line-height:1;box-shadow:var(--shade)}
+.badge{position:absolute;left:0;top:0;pointer-events:none;min-height:28px;display:flex;align-items:center;gap:3px;padding:3px 4px 3px 9px;border:0;border-radius:14px;font-size:12px;line-height:1;box-shadow:var(--shade)}
 .badge::after{content:"";position:absolute;inset:-8px 0}
 .badge b{margin-right:3px}
 .badge i{font-style:normal;font-weight:700;color:#fff;min-width:20px;padding:4px 5px;border-radius:10px;text-align:center}
@@ -87,7 +90,7 @@ button.row:active,.row.on.pick{background:var(--soft)}
 @media(min-width:701px){#add{bottom:60px}}
 #osm{position:fixed;left:84px;bottom:3px;z-index:1;font-size:10px;line-height:16px;color:#3F4954;background:#ffffffb3;padding:0 5px;border-radius:4px;text-decoration:none}
 #labels{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
-.ptag{position:absolute;left:0;top:0;pointer-events:auto;min-height:34px;border:0;border-radius:17px;padding:0 14px;background:#FFB300;color:#1D2329;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:var(--shade)}
+.ptag{position:absolute;left:0;top:0;pointer-events:none;min-height:34px;border:0;border-radius:17px;padding:0 14px;background:#FFB300;color:#1D2329;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:var(--shade)}
 .ptag::after{content:"";position:absolute;inset:-6px 0}
 .ptag.on{background:var(--ink);color:#fff}
 .placing #add,.placing #badges,.placing #dock{display:none}
@@ -337,10 +340,18 @@ function init() {
     clearTimeout(hint); msg(looking ? 'Drag with one finger to turn and tilt. Tap the blue button again to move the map.' : '');
     if (looking) hint = setTimeout(() => msg(''), 3500);
   };
+  addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+  for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
+  // price and tower labels let drags and pinches through to the map, so a tap on one is matched by position
+  const labelAt = t => t && [...document.querySelectorAll('#badges .badge, #labels .ptag')].reverse().sort((a, b) => b.classList.contains('on') - a.classList.contains('on')).find(x => {
+    const q = x.getBoundingClientRect(); return q.width && t.clientX >= q.left && t.clientX <= q.right && t.clientY >= q.top - 7 && t.clientY <= q.bottom + 7;
+  });
   let tap = null;
   for (const t of ['pointerdown', 'pointerup']) el('map').addEventListener(t, e => { tap = e; }, { passive: true, capture: true });
   map.addListener('click', e => {
     if (looking && performance.now() - turned < 400) { if (e && e.stop) e.stop(); return; } // end of a turn, not a tap
+    const label = !places.tapping() && labelAt(tap);
+    if (label) { if (e && e.stop) e.stop(); label.click(); return; }
     info.close();
     if (places.busy() && !places.tapping()) return; // keep a listing that is being checked
     if (places.tapping()) { if (e && e.stop) e.stop(); if (e && e.latLng) places.tapAt(e.latLng.toJSON()); return; }
