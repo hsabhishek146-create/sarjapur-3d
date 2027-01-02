@@ -84,7 +84,7 @@ button.row:active,.row.on.pick{background:var(--soft)}
 .ptag{position:absolute;left:0;top:0;pointer-events:auto;min-height:34px;border:0;border-radius:17px;padding:0 14px;background:#FFB300;color:#1D2329;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:var(--shade)}
 .ptag::after{content:"";position:absolute;inset:-6px 0}
 .ptag.on{background:var(--ink);color:#fff}
-.placing #add,.placing #me,.placing #badges,.placing #dock{display:none}
+.placing #add,.placing #badges,.placing #dock{display:none}
 .way{display:block;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:16px;margin-bottom:8px;color:var(--ink);text-decoration:none;line-height:1.35;background:var(--panel)}
 .way b{display:block;font-size:16px}.way small{color:var(--mute);font-size:14px}
 .way.ai{background:#FFB300;border-color:#FFB300}.way.ai small{color:#3A2C00}
@@ -141,10 +141,10 @@ button.row:active,.row.on.pick{background:var(--soft)}
   <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
 </div>
 <div id="msg" role="status" hidden></div>
-<script src="dsr3d.js?v=1798871580"></script>
-<script src="flats.js?v=1798871580"></script>
-<script src="building.js?v=1798871580"></script>
-<script src="places.js?v=1798871580"></script>
+<script src="dsr3d.js?v=1798882479"></script>
+<script src="flats.js?v=1798882479"></script>
+<script src="building.js?v=1798882479"></script>
+<script src="places.js?v=1798882479"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
@@ -244,6 +244,7 @@ function init() {
     closeOthers: () => { if (flats.isOpen()) flats.close(); for (const s of ['nearby', 'layers', 'search']) el(s).hidden = true; for (const b of ['bNear', 'bLayers', 'bSearch']) { el(b).classList.remove('on'); el(b).setAttribute('aria-expanded', false); } asked++; clearPins(); },
     topView: () => { const c = map.getCenter().toJSON(), z = Math.max(18.5, map.getZoom()); halt(); fly(c, z, 0, 0); },
     flyTo: (p, high, front) => { const c = clear(), z = Math.max(17.5, Math.min(20.8, Math.log2(156543 * Math.cos(p.lat * Math.PI / 180) * Math.min(c.w * .5, c.h * .55) / Math.max(p.w, p.d, (high || 10) * 1.05)))), head = front ? ((25 - p.turn) % 360 + 360) % 360 : map.getTilt() < 20 ? 20 : map.getHeading() || 0; halt(); fly(above(p, z, 60, head, Math.min(20, high / 2)), z, 60, head); },
+    locate: () => findMe(),
     nearby: p => { around = p; sheet('nearby'); showNearby(); } });
   el('add').onclick = () => places.start();
   const sheet = name => {
@@ -392,15 +393,21 @@ function init() {
 
   // my location
   let dot = null, ring = null, watch = null;
+  // one good position for listing "here"; also shows the blue dot
+  const findMe = () => new Promise((ok, no) => {
+    if (!navigator.geolocation) return no({ code: 0 });
+    const done = p => { follow = false; located(p); ok({ lat: p.coords.latitude, lng: p.coords.longitude, off: p.coords.accuracy }); };
+    navigator.geolocation.getCurrentPosition(done, e => e.code === 1 ? no(e) : navigator.geolocation.getCurrentPosition(done, no, { maximumAge: 300000, timeout: 10000 }), { enableHighAccuracy: true, maximumAge: 0, timeout: 9000 });
+  });
   let goal = 18; // the zoom we are heading for, so a better GPS fix mid-flight does not stop the zoom
-  const toMe = zoom => { goal = zoom; fly(el('nearby').hidden ? me : above(me, zoom), zoom); follow = true; };
+  const toMe = zoom => { goal = zoom; fly(above(me, zoom), zoom); follow = true; };
   const near = () => Math.min(20, Math.max(18, map.getZoom() || 18)); // always zoom in, never out
   const located = pos => {
     const at = { lat: pos.coords.latitude, lng: pos.coords.longitude }, first = !me;
     msg(''); me = at; el('me').classList.add('on');
     if (!dot) {
       ring = new google.maps.Circle({ map, strokeWeight: 0, fillColor: '#1a73e8', fillOpacity: 0.15, clickable: false });
-      dot = new google.maps.Marker({ map, title: 'You are here', icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
+      dot = new google.maps.Marker({ map, clickable: false, title: 'You are here', icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
     }
     dot.setPosition(at); ring.setCenter(at); ring.setRadius(pos.coords.accuracy);
     if (follow) toMe(first ? near() : flight ? goal : map.getZoom());

@@ -154,6 +154,14 @@ function addDsrTowers(map, THREE) {
   let band = null, frame = null, onproject = null;
   const placed = {}, others = new THREE.Group(); // listed places, each with a hidden mesh named place:<id> for taps
   others.rotation.x = Math.PI / 2;
+  // listed places are measured from a point near the middle of the view, so they sit correctly in any city, not only near DSR
+  let anchor = { ...ORIGIN }, ax = KX;
+  const seat = g => { const at = g.userData.at; g.position.set((at.lng - anchor.lng) * ax, 0, -(at.lat - anchor.lat) * KY); g.rotation.y = at.turn * Math.PI / 180; };
+  const reanchor = () => {
+    const c = map.getCenter(), lat = c.lat(), lng = c.lng();
+    if (Math.hypot((lat - anchor.lat) * KY, (lng - anchor.lng) * ax) < 1000) return;
+    anchor = { lat, lng }; ax = 111320 * Math.cos(lat * Math.PI / 180); Object.values(placed).forEach(seat);
+  };
   const clearBand = () => { if (band) { band.removeFromParent(); band.geometry.dispose(); band.material.dispose(); band = null; } };
   const showBand = (name, floor) => {
     clearBand();
@@ -169,10 +177,14 @@ function addDsrTowers(map, THREE) {
   const ray = new THREE.Raycaster(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
   const pickAt = (x, y) => { // x, y from -1 to 1 across the map
     if (!camera) return null;
-    model.updateMatrixWorld(true); others.updateMatrixWorld(true); inv.copy(camera.projectionMatrix).invert();
-    ray.ray.origin.set(x, y, -1).applyMatrix4(inv);
-    ray.ray.direction.set(x, y, 1).applyMatrix4(inv).sub(ray.ray.origin).normalize();
-    const hit = ray.intersectObjects([...(model.visible ? Object.values(items).map(o => o.pick).filter(Boolean) : []), ...Object.values(placed).map(g => g.children.find(m => m.name.startsWith('place:'))).filter(Boolean)], false)[0];
+    model.updateMatrixWorld(true); others.updateMatrixWorld(true);
+    const first = (cam, list) => {
+      inv.copy(cam.projectionMatrix).invert(); ray.ray.origin.set(x, y, -1).applyMatrix4(inv);
+      ray.ray.direction.set(x, y, 1).applyMatrix4(inv).sub(ray.ray.origin).normalize();
+      return ray.intersectObjects(list, false)[0];
+    };
+    const hit = first(camera2, Object.values(placed).map(g => g.children.find(m => m.name.startsWith('place:'))).filter(Boolean))
+      || (model.visible && first(camera, Object.values(items).map(o => o.pick).filter(Boolean)));
     return hit ? { name: hit.object.name, floor: Math.max(1, Math.min(12, Math.floor((hit.point.z - 4) / 3) + 1)) } : null;
   };
   const tops = () => Object.values(items).filter(o => o.pick).map(o => {
@@ -186,13 +198,12 @@ function addDsrTowers(map, THREE) {
     return { lat: ORIGIN.lat + p.y / KY, lng: ORIGIN.lng + p.x / KX };
   };
 
-  let renderer, scene, camera;
+  let renderer, scene, camera, scene2, camera2;
   const overlay = new google.maps.WebGLOverlayView();
   overlay.onAdd = () => {
-    scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera();
-    scene.add(new THREE.AmbientLight(0xffffff, 2.0));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-0.4, -0.8, 1); scene.add(sun);
-    scene.add(model); scene.add(others);
+    scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(); scene2 = new THREE.Scene(); camera2 = new THREE.PerspectiveCamera();
+    for (const s of [scene, scene2]) { s.add(new THREE.AmbientLight(0xffffff, 2.0)); const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-0.4, -0.8, 1); s.add(sun); }
+    scene.add(model); scene2.add(others);
   };
   overlay.onContextRestored = ({ gl }) => {
     renderer = new THREE.WebGLRenderer({ canvas: gl.canvas, context: gl, ...gl.getContextAttributes() });
@@ -200,17 +211,19 @@ function addDsrTowers(map, THREE) {
   };
   overlay.onDraw = ({ gl, transformer }) => {
     camera.projectionMatrix.fromArray(transformer.fromLatLngAltitude({ ...ORIGIN, altitude: 0 }));
+    reanchor(); camera2.projectionMatrix.fromArray(transformer.fromLatLngAltitude({ ...anchor, altitude: 0 }));
     // As in Google's example: draw on whatever surface the map has bound, then hand the state back.
     // Resetting before the draw would switch away from that surface.
     overlay.requestRedraw();
     // forget how near Google's own grey blocks are, so they never cut through our buildings
     gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
     renderer.render(scene, camera);
+    renderer.render(scene2, camera2);
     renderer.resetState();
     if (frame) frame(model.visible ? tops() : []);
     if (onproject) onproject((at, h) => {
-      const m = camera.projectionMatrix.elements; v.set((at.lng - ORIGIN.lng) * KX, (at.lat - ORIGIN.lat) * KY, h);
-      const w = m[3] * v.x + m[7] * v.y + m[11] * v.z + m[15]; v.applyMatrix4(camera.projectionMatrix); return { x: v.x, y: v.y, ahead: w > 0 };
+      const m = camera2.projectionMatrix.elements; v.set((at.lng - anchor.lng) * ax, (at.lat - anchor.lat) * KY, h);
+      const w = m[3] * v.x + m[7] * v.y + m[11] * v.z + m[15]; v.applyMatrix4(camera2.projectionMatrix); return { x: v.x, y: v.y, ahead: w > 0 };
     });
   };
   overlay.onContextLost = () => { if (renderer) renderer.dispose(); renderer = null; };
@@ -225,7 +238,7 @@ function addDsrTowers(map, THREE) {
     pickAt, band: showBand, where: place0, onframe(f) { frame = f; },
     onproject(f) { onproject = f; },
     take(id) { const g = placed[id]; if (!g) return; g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); delete placed[id]; overlay.requestRedraw(); },
-    put(id, g, at) { this.take(id); g.position.set((at.lng - ORIGIN.lng) * KX, 0, -(at.lat - ORIGIN.lat) * KY); g.rotation.y = at.turn * Math.PI / 180; placed[id] = g; others.add(g); overlay.requestRedraw(); },
+    put(id, g, at) { this.take(id); g.userData.at = at; seat(g); placed[id] = g; others.add(g); overlay.requestRedraw(); },
     show(on) { model.visible = on; overlay.requestRedraw(); },
     values: () => JSON.stringify(Object.fromEntries(Object.entries(state).filter(([, s]) => s[0] || s[1] || s[2] || s[3] !== 1)))
   };

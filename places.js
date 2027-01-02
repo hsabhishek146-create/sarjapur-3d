@@ -1,7 +1,7 @@
 // Places people list: shown as 3D buildings on the map. Kept on this device (localStorage) until there is a database;
 // "Copy link" carries the whole listing, so it also opens on other phones.
 const STUDIO = 'https://claude.ai/artifact/AbKhqtdHa5qtvCq1BsrrWC';
-function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, nearby }) {
+function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, nearby, locate }) {
   const mk = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; if (tag === 'button') e.type = 'button'; e.append(...kids); return e; };
   const btn = (cls, text, f) => { const b = mk('button', cls, text); b.onclick = f; return b; };
   const rupees = n => '₹' + n.toLocaleString('en-IN');
@@ -94,20 +94,25 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
   }
   function ask() {
     tapping = true; document.body.classList.add('placing'); const land = draft.l.type === 'Land';
-    panelWith(head(land ? 'Tap your land' : 'Tap your building', 'Move the map and tap the exact spot.')); tapping = true; topView();
+    const here = btn('ask', 'Use my current location', async () => {
+      const p = draft; here.disabled = true; here.textContent = 'Finding you…';
+      try { const at = await locate(); if (draft === p && tapping) { await tapAt(at, 20); if (at.off > 40) msg(`Your phone is only sure to about ${Math.round(at.off)} m. Use the arrows or Tap again to correct it.`); } }
+      catch (e) { if (draft !== p) return; here.disabled = false; here.textContent = 'Use my current location'; msg(e && e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings, or tap the map.' : 'Could not find you. Move the map and tap the spot.'); }
+    }); here.style.width = '100%';
+    panelWith(head(land ? 'Where is your land?' : 'Where is your building?', 'Use your location, or move the map and tap it.'), here); tapping = true; topView();
   }
   const loadOutlines = () => outlines || (outlines = fetch('outlines.json?v=1').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { outlines = null; throw e; }));
-  async function tapAt(ll) {
+  async function tapAt(ll, reach = 5) {
     if (!tapping || !draft) return false; tapping = false;
     let at = null;
     if (draft.l.type !== 'Land') try {
-      const o = await loadOutlines(), X = (ll.lng - o.lon) * o.kx, Z = -(ll.lat - o.lat) * o.ky; let far = 5;
+      const o = await loadOutlines(), X = (ll.lng - o.lon) * o.kx, Z = -(ll.lat - o.lat) * o.ky; let far = reach;
       for (const b of o.b) { const dx = X - b[0] / 2, dz = Z - b[1] / 2; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) continue;
         const a = b[4] * Math.PI / 180, u = dx * Math.cos(a) - dz * Math.sin(a), v = dx * Math.sin(a) + dz * Math.cos(a), out = Math.hypot(Math.max(0, Math.abs(u) - b[2] / 20), Math.max(0, Math.abs(v) - b[3] / 20));
         if (out < far) { far = out; at = { lat: o.lat - b[1] / 2 / o.ky, lng: o.lon + b[0] / 2 / o.kx, turn: b[4], w: Math.max(4, b[2] / 10 + .8), d: Math.max(4, b[3] / 10 + .8) }; } }
     } catch (e) { console.warn(e); }
     if (!draft) return true;
-    const side = draft.l.type === 'Land' ? Math.min(60, Math.max(9, Math.sqrt((draft.l.size || 1200) * .0929))) : 0;
+    msg(''); const side = draft.l.type === 'Land' ? Math.min(60, Math.max(9, Math.sqrt((draft.l.size || 1200) * .0929))) : 0;
     draft.at = at || { lat: ll.lat, lng: ll.lng, turn: 0, w: side || draft.r.width, d: side || draft.r.depth }; draft.found = !!at; confirm(true); return true;
   }
   const redraw = rise => { dsr.take(draft.id); put(draft, rise); };
