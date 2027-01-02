@@ -92,9 +92,10 @@ button.row:active,.row.on.pick{background:var(--soft)}
 .pform label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .pform input,.pform select{width:100%;height:46px;border:1px solid #B9C2CC;border-radius:12px;background:#fff;padding:0 10px;font-size:16px;color:var(--ink);font-weight:500}
 .pform input[type=color]{padding:5px}
-.ptools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.ptools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.ptools button{padding:0;font-size:14px;font-weight:600}.ptools .two{grid-column:span 2}
 .pphoto{display:block;width:100%;height:150px;object-fit:cover;border-radius:14px;margin-bottom:10px}
-.call{cursor:pointer;background:var(--panel)}.fask>.call{flex:1 1 auto}
+.call{cursor:pointer;background:var(--panel)}.fask{flex-wrap:wrap}.fask>.call{flex:1 1 auto}
 #align{position:fixed;left:12px;bottom:32px;z-index:7;background:var(--panel);border-radius:16px;box-shadow:var(--shade);padding:10px;width:228px}
 #align select{width:100%;min-height:40px;margin-bottom:8px}
 #align .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -140,10 +141,10 @@ button.row:active,.row.on.pick{background:var(--soft)}
   <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
 </div>
 <div id="msg" role="status" hidden></div>
-<script src="dsr3d.js?v=1798868194"></script>
-<script src="flats.js?v=1798868194"></script>
-<script src="building.js?v=1798868194"></script>
-<script src="places.js?v=1798868194"></script>
+<script src="dsr3d.js?v=1798871580"></script>
+<script src="flats.js?v=1798871580"></script>
+<script src="building.js?v=1798871580"></script>
+<script src="places.js?v=1798871580"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';

@@ -60,7 +60,7 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
   const head = (t, s) => { const x = btn('fx', '', () => { const p = open; close(); if (p) flyTo(p.at, p.high || 10); }); x.append(svg('M6 6l12 12M18 6 6 18')); x.setAttribute('aria-label', 'Close'); return mk('div', 'fhead', mk('div', 'ftitle', mk('b', '', t), mk('small', '', s || '')), x); };
   const panelWith = (...k) => { closeOthers(); panel.replaceChildren(...k); panel.hidden = false; };
   function close() {
-    if (draft && dsr) { dsr.take(draft.id); } draft = null; tapping = false; open = null; panel.hidden = true; document.body.classList.remove('placing');
+    if (draft && dsr) { dsr.take(draft.id); if (draft.old) { const p = draft; p.at = p.old; delete p.old; list.push(p); put(p); } } draft = null; tapping = false; open = null; panel.hidden = true; document.body.classList.remove('placing');
   }
   // start: two ways to make the building
   function start() {
@@ -113,9 +113,13 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
   const redraw = rise => { dsr.take(draft.id); put(draft, rise); };
   function confirm(rise) {
     document.body.classList.remove('placing');
-    const ch = f => () => { f(draft.at); redraw(false); }, tools = mk('div', 'ptools', btn('', 'Turn', ch(a => { a.turn += 90; [a.w, a.d] = [a.d, a.w]; })), btn('', 'Turn a little', ch(a => { a.turn += 5; })), btn('', 'Smaller', ch(a => { a.w *= .93; a.d *= .93; })), btn('', 'Bigger', ch(a => { a.w *= 1.07; a.d *= 1.07; })));
-    const save = btn('ask', 'Save listing', () => { const p = draft; draft = null; delete p.found; list.push(p); store(); show(p); });
-    panelWith(head('Is this right?', draft.found ? 'Fitted to the building outline.' : 'No outline here, so I used the estimated size.'), tools, mk('div', 'fask', save, btn('call', 'Tap again', () => { dsr.take(draft.id); draft.at = null; ask(); })));
+    const ch = f => () => { f(draft.at); redraw(false); }, move = (right, up) => ch(a => { const h = (map.getHeading() || 0) * Math.PI / 180, e = right * Math.cos(h) + up * Math.sin(h), n = up * Math.cos(h) - right * Math.sin(h); a.lat += n / 110540; a.lng += e / (111320 * Math.cos(a.lat * Math.PI / 180)); });
+    const named = (b, label) => { b.setAttribute('aria-label', label); return b; }, size = k => ch(a => { a.w *= k; a.d *= k; });
+    const tools = mk('div', 'ptools', named(btn('', '⟲', ch(a => { a.turn += 5; })), 'Turn left'), named(btn('', '↑', move(0, 1)), 'Move up'), named(btn('', '⟳', ch(a => { a.turn -= 5; })), 'Turn right'), btn('', 'Bigger', size(1.07)),
+      named(btn('', '←', move(-1, 0)), 'Move left'), named(btn('', '↓', move(0, -1)), 'Move down'), named(btn('', '→', move(1, 0)), 'Move right'), btn('', 'Smaller', size(.935)),
+      btn('', 'Wider', ch(a => { a.w += 1; })), btn('', 'Deeper', ch(a => { a.d += 1; })), btn('two', 'Change front', ch(a => { a.turn += 90; [a.w, a.d] = [a.d, a.w]; })));
+    const save = btn('ask', 'Save listing', () => { const p = draft; draft = null; delete p.found; delete p.old; list.push(p); store(); show(p); });
+    panelWith(head('Is this right?', 'Move or widen it until it covers the grey block.'), tools, mk('div', 'fask', save, btn('call', 'Tap again', () => { dsr.take(draft.id); draft.at = null; ask(); })));
     redraw(rise); flyTo(draft.at, draft.high, true);
   }
   // one listing
@@ -128,7 +132,7 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
     const pic = mk('input'); pic.type = 'file'; pic.accept = 'image/*'; pic.hidden = true; pic.onchange = async () => { try { const b = await createImageBitmap(pic.files[0], { imageOrientation: 'from-image' }), k = Math.min(1, 900 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); p.photo = c.toDataURL('image/jpeg', .72); store(); show(p); } catch (e) { msg('That photo could not be opened.'); } };
     const addPic = mk('label', 'call', p.photo ? 'Change photo' : 'Add photo', pic); let img = ''; if (p.photo) { img = mk('img', 'pphoto'); img.src = p.photo; img.alt = 'Photo of ' + title(p); }
     const gone = btn('call', 'Remove', () => { if (gone.dataset.sure) { dsr && dsr.take(p.id); list = list.filter(x => x !== p); store(); close(); } else { gone.dataset.sure = 1; gone.textContent = 'Tap again to remove'; } });
-    panelWith(head(title(p), (l.deal === 'rent' ? 'For rent' : 'For sale') + ' · ' + l.type), mk('div', 'fbody', img, mk('div', 'bigprice', price(l)), dl, mk('div', 'fask', wa), mk('div', 'fask', btn('call wide', 'See what is around it', () => { const q = { ...p.at, name: title(p) }; close(); nearby(q); }), copy), mk('div', 'fask', addPic, gone), mk('p', 'fnote', (l.type === 'Land' ? '' : l.ai ? '3D made by AI from a photo. A likeness, not to scale. ' : '3D is a simple illustration. ') + 'Not yet verified. Saved on this phone.')));
+    panelWith(head(title(p), (l.deal === 'rent' ? 'For rent' : 'For sale') + ' · ' + l.type), mk('div', 'fbody', img, mk('div', 'bigprice', price(l)), dl, mk('div', 'fask', wa), mk('div', 'fask', btn('call wide', 'See what is around it', () => { const q = { ...p.at, name: title(p) }; close(); nearby(q); }), copy), mk('div', 'fask', btn('call', 'Adjust position', () => { list = list.filter(x => x !== p); open = null; p.old = { ...p.at }; draft = p; confirm(false); }), addPic, gone), mk('p', 'fnote', (l.type === 'Land' ? '' : l.ai ? '3D made by AI from a photo. A likeness, not to scale. ' : '3D is a simple illustration. ') + 'Not yet verified. Saved on this phone.')));
     open = p; flyTo(p.at, p.high || 10);
   }
   function fromLink() {

@@ -198,11 +198,13 @@ function addDsrTowers(map, THREE) {
     renderer = new THREE.WebGLRenderer({ canvas: gl.canvas, context: gl, ...gl.getContextAttributes() });
     renderer.autoClear = false;
   };
-  overlay.onDraw = ({ transformer }) => {
+  overlay.onDraw = ({ gl, transformer }) => {
     camera.projectionMatrix.fromArray(transformer.fromLatLngAltitude({ ...ORIGIN, altitude: 0 }));
     // As in Google's example: draw on whatever surface the map has bound, then hand the state back.
     // Resetting before the draw would switch away from that surface.
     overlay.requestRedraw();
+    // forget how near Google's own grey blocks are, so they never cut through our buildings
+    gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
     renderer.render(scene, camera);
     renderer.resetState();
     if (frame) frame(model.visible ? tops() : []);
