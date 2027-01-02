@@ -28,6 +28,11 @@ button{min-height:44px;cursor:pointer;border:1px solid var(--line);background:va
 @media(max-width:420px){#dock button{padding:0 11px;gap:6px}}
 #me{position:fixed;right:12px;bottom:100px;z-index:4;width:52px;height:52px;border:0;border-radius:50%;display:grid;place-items:center;padding:0;box-shadow:var(--shade)}
 #me.on{color:var(--acc)}
+#look{position:fixed;right:12px;bottom:162px;z-index:4;width:52px;height:52px;border:0;border-radius:50%;display:grid;place-items:center;padding:0;box-shadow:var(--shade)}
+#look.on{background:var(--acc);color:#fff}
+.looking :is(#map,#badges,#labels),.looking :is(#map,#badges,#labels) *{touch-action:none!important}
+@media(max-width:700px){body:has(.sheet:not([hidden])) #look{bottom:auto;top:74px}}
+@media(min-width:701px){body:has(.sheet:not([hidden])) #look{right:424px;bottom:94px}}
 @media(max-width:700px){body:has(.sheet:not([hidden])) #me{bottom:auto;top:12px}}
 @media(min-width:701px){body:has(.sheet:not([hidden])) #me{right:424px;bottom:32px}}
 .sheet{position:fixed;right:12px;bottom:98px;z-index:6;width:min(400px,calc(100% - 24px));max-height:50%;display:flex;flex-direction:column;background:var(--panel);border-radius:22px;box-shadow:var(--shade);padding:10px}
@@ -114,6 +119,7 @@ button.row:active,.row.on.pick{background:var(--soft)}
 <div id="brand"><svg width="38" height="33" viewBox="0 0 58 50" aria-hidden="true"><path d="M29 16l13 7.5-13 7.5-13-7.5z" fill="#D5DBE2"/><path d="M14 25l13 7.5L14 40 1 32.5z" fill="#C3CCD5"/><path d="M29 34l13 7.5L29 49l-13-7.5z" fill="#D5DBE2"/><path d="M31 15l13 7.5V40l-13-7.5z" fill="#F0A400"/><path d="M57 15l-13 7.5V40l13-7.5z" fill="#FFBE2B"/><path d="M44 7.5L57 15l-13 7.5L31 15z" fill="#FFDB80"/></svg>RentOnMaps</div>
 <button id="add" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>List your place</button>
 <div id="search" hidden></div>
+<button id="look" type="button" aria-label="Turn and tilt with one finger" aria-pressed="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 6.5 4.5 2.4v5L12 16.300l-4.500-2.400v-5z"/><path d="M5 11.500c-1.900.9-3 2-3 3.200 0 2.900 4.500 5.300 10 5.300s10-2.400 10-5.300c0-1.200-1.100-2.300-3-3.200"/><path d="m9.500 17.500 2.700 2.500-2.700 2.500"/></svg></button>
 <button id="me" type="button" aria-label="My location"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></button>
 <nav id="dock" aria-label="Map controls">
   <button id="bSearch" type="button" aria-label="Search places" aria-expanded="false" aria-controls="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
@@ -144,11 +150,11 @@ button.row:active,.row.on.pick{background:var(--soft)}
   <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
 </div>
 <div id="msg" role="status" hidden></div>
-<script src="city.js?v=1798890283"></script>
-<script src="dsr3d.js?v=1798890283"></script>
-<script src="flats.js?v=1798890283"></script>
-<script src="building.js?v=1798890283"></script>
-<script src="places.js?v=1798890283"></script>
+<script src="city.js?v=1798892084"></script>
+<script src="dsr3d.js?v=1798892084"></script>
+<script src="flats.js?v=1798892084"></script>
+<script src="building.js?v=1798892084"></script>
+<script src="places.js?v=1798892084"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
@@ -171,7 +177,7 @@ function wireAlign(map, dsr) {
     if (navigator.clipboard) navigator.clipboard.writeText(vals.value).then(() => msg('Copied. Paste it into the chat.'), () => msg('Select the text in the box and copy it.'));
   };
   const open = on => {
-    panel.hidden = !on; el('dock').hidden = el('me').hidden = el('badges').hidden = on; el('layers').hidden = el('search').hidden = true; el('add').hidden = on; msg('');
+    panel.hidden = !on; if (on && el('look').classList.contains('on')) el('look').click(); el('dock').hidden = el('look').hidden = el('me').hidden = el('badges').hidden = on; el('layers').hidden = el('search').hidden = true; el('add').hidden = on; msg('');
     // top view over satellite imagery, so roofs can be matched
     if (on) { map.setMapTypeId('hybrid'); map.moveCamera({ center: DSR, zoom: 18, tilt: 0, heading: 0 }); }
     else { map.setMapTypeId(el('bSat').classList.contains('on') ? 'hybrid' : 'roadmap'); map.moveCamera({ tilt: 60, heading: 20 }); }
@@ -189,7 +195,8 @@ function init() {
   // one jump: panTo followed by setZoom cancels the pan on a vector map
   let follow = false;
   let flight = 0;
-  const halt = () => { follow = false; cancelAnimationFrame(flight); flight = 0; };
+  let stopTurn = () => {};
+  const halt = () => { follow = false; stopTurn(); cancelAnimationFrame(flight); flight = 0; };
   const go = (center, zoom) => { halt(); map.moveCamera({ center, zoom }); };
   // glide to a point while zooming, the way the Maps app does
   const fly = (to, zoom, tilt = map.getTilt() || 0, heading = map.getHeading() || 0) => {
@@ -265,9 +272,71 @@ function init() {
   el('bSearch').onclick = () => { sheet('search'); const box = el('search').firstElementChild; if (box && !el('search').hidden) box.focus(); };
   el('b3d').onclick = () => { const on = map.getTilt() < 20; map.moveCamera({ tilt: on ? 60 : 0, heading: on ? 20 : 0 }); toggle('b3d', on); };
   map.addListener('tilt_changed', () => toggle('b3d', map.getTilt() >= 20));
+  // one finger turns and tilts the view; two fingers still zoom
+  let looking = false, turned = 0, orbit = 0;
+  const fingers = new Map(), want = { h: 0, t: 0, z: 0 }, now = { h: 0, t: 0, z: 0 }, speed = { h: 0, t: 0, at: 0 };
+  let pivot = null, last = 0;
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const turnStep = at => {
+    const k = calm ? 1 : 1 - Math.exp(-Math.min(50, at - last) / 65); last = at;
+    for (const q in want) now[q] += (want[q] - now[q]) * k;
+    const still = Math.abs(want.h - now.h) < .03 && Math.abs(want.t - now.t) < .03 && Math.abs(want.z - now.z) < .002;
+    if (still) Object.assign(now, want);
+    const heading = (now.h % 360 + 360) % 360;
+    map.moveCamera({ center: above(pivot, now.z, now.t, heading), zoom: now.z, tilt: now.t, heading });
+    orbit = still && !fingers.size ? 0 : requestAnimationFrame(turnStep);
+  };
+  const turnStart = () => {
+    if (orbit) return;
+    halt();
+    now.h = want.h = map.getHeading() || 0; now.t = want.t = map.getTilt() || 0; now.z = want.z = map.getZoom();
+    // turn around the middle of what is visible, so an open panel does not hide the building
+    const c = map.getCenter().toJSON(), a = above(c, now.z, now.t, now.h); pivot = { lat: 2 * c.lat - a.lat, lng: 2 * c.lng - a.lng };
+    last = performance.now(); orbit = requestAnimationFrame(turnStep);
+  };
+  const turnStop = () => { cancelAnimationFrame(orbit); orbit = 0; };
+  stopTurn = turnStop;
+  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  const onMap = e => e.target.closest && e.target.closest('#map,#badges,#labels'); // labels must not block a turn
+  addEventListener('click', e => { if (looking && performance.now() - turned < 400 && e.target.closest && e.target.closest('#badges,#labels')) { e.stopPropagation(); e.preventDefault(); } }, true);
+  addEventListener('pointerdown', e => {
+    if (!looking || !onMap(e)) return;
+    if (fingers.size > 1) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); speed.h = speed.t = 0;
+    if (fingers.size === 1) { turned = 0; if (orbit) { want.h = now.h; want.t = now.t; want.z = now.z; } } else { turned = Infinity; turnStart(); }
+  }, { passive: true, capture: true });
+  addEventListener('pointermove', e => {
+    const f = fingers.get(e.pointerId); if (!f) return;
+    const gap = fingers.size > 1 ? spread() : 0, dx = e.clientX - f.x, dy = e.clientY - f.y;
+    if (!gap && !turned && Math.hypot(e.clientX - f.x0, e.clientY - f.y0) < 7) return; // still a tap
+    f.x = e.clientX; f.y = e.clientY;
+    if (!turned) { turned = Infinity; turnStart(); return; }
+    if (gap) { want.z = Math.max(3, Math.min(21, want.z + Math.log2(spread() / gap))); return; }
+    const k = 200 / Math.min(innerWidth, 700), h = dx * k, t = -dy * .2, gone = Math.max(1, e.timeStamp - speed.at);
+    want.h += h; want.t = Math.max(0, Math.min(67.5, want.t + t));
+    speed.h = speed.h * .6 + h / gone * .4; speed.t = speed.t * .6 + t / gone * .4; speed.at = e.timeStamp;
+  }, { passive: true });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (!fingers.size && turned) {
+      turned = performance.now();
+      if (!calm && e.timeStamp - speed.at < 60) { want.h += Math.max(-60, Math.min(60, speed.h * 160)); want.t = Math.max(0, Math.min(67.5, want.t + Math.max(-12, Math.min(12, speed.t * 120)))); }
+    }
+    speed.h = speed.t = 0;
+  }, { passive: true });
+  el('map').addEventListener('wheel', e => { if (looking) { turnStart(); want.z = Math.max(3, Math.min(21, want.z - e.deltaY / 400)); } }, { passive: true, capture: true });
+  let hint = 0;
+  el('look').onclick = () => {
+    looking = !looking; toggle('look', looking); document.body.classList.toggle('looking', looking);
+    fingers.clear(); turnStop(); map.setOptions({ gestureHandling: looking ? 'none' : 'greedy' });
+    if (looking && (map.getTilt() || 0) < 20) { halt(); fly(map.getCenter().toJSON(), map.getZoom(), 55, map.getHeading() || 0); }
+    clearTimeout(hint); msg(looking ? 'Drag with one finger to turn and tilt. Tap the blue button again to move the map.' : '');
+    if (looking) hint = setTimeout(() => msg(''), 3500);
+  };
   let tap = null;
   for (const t of ['pointerdown', 'pointerup']) el('map').addEventListener(t, e => { tap = e; }, { passive: true, capture: true });
   map.addListener('click', e => {
+    if (looking && performance.now() - turned < 400) { if (e && e.stop) e.stop(); return; } // end of a turn, not a tap
     info.close();
     if (places.busy() && !places.tapping()) return; // keep a listing that is being checked
     if (places.tapping()) { if (e && e.stop) e.stop(); if (e && e.latLng) places.tapAt(e.latLng.toJSON()); return; }
@@ -420,7 +489,7 @@ function init() {
   };
   const failed = e => { if (!me || e.code === 1) msg(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings.' : 'Could not get your location. Try again.'); };
   map.addListener('dragstart', halt);
-  for (const t of ['pointerdown', 'wheel']) document.getElementById('map').addEventListener(t, halt, { passive: true, capture: true });
+  for (const t of ['pointerdown', 'wheel']) document.getElementById('map').addEventListener(t, () => { if (!orbit) halt(); }, { passive: true, capture: true });
   el('me').onclick = () => {
     if (!navigator.geolocation) return msg('This browser cannot share location.');
     if (me) toMe(near()); else { follow = true; msg('Finding your location…'); }
