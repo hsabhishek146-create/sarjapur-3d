@@ -1,0 +1,22 @@
+name: Download Sarjapur buildings once
+on:
+  push:
+    branches: [building-data]
+    paths: ['.github/workflows/buildings.yml']
+permissions:
+  contents: write
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install overturemaps
+      - run: overturemaps download --bbox=77.655,12.865,77.730,12.925 -f geojson --type=building -o buildings.geojson
+      - run: |
+          gzip -9 buildings.geojson && ls -l buildings.geojson.gz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add buildings.geojson.gz && git commit -m "Sarjapur buildings from Overture Maps" && git push
