@@ -80,6 +80,7 @@ button.row:active,.row.on.pick{background:var(--soft)}
 #add{position:fixed;left:12px;bottom:100px;z-index:4;height:52px;padding:0 20px 0 14px;border:0;border-radius:26px;background:#FFB300;font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;box-shadow:var(--shade)}
 @media(max-width:700px){body:has(.sheet:not([hidden])) :is(#add,#brand){display:none}}
 @media(min-width:701px){#add{bottom:60px}}
+#osm{position:fixed;left:84px;bottom:3px;z-index:1;font-size:10px;line-height:16px;color:#3F4954;background:#ffffffb3;padding:0 5px;border-radius:4px;text-decoration:none}
 #labels{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 .ptag{position:absolute;left:0;top:0;pointer-events:auto;min-height:34px;border:0;border-radius:17px;padding:0 14px;background:#FFB300;color:#1D2329;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:var(--shade)}
 .ptag::after{content:"";position:absolute;inset:-6px 0}
@@ -109,6 +110,7 @@ button.row:active,.row.on.pick{background:var(--soft)}
 <div id="map"></div>
 <div id="badges"></div>
 <div id="labels"></div>
+<a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Buildings © OpenStreetMap</a>
 <div id="brand"><svg width="38" height="33" viewBox="0 0 58 50" aria-hidden="true"><path d="M29 16l13 7.5-13 7.5-13-7.5z" fill="#D5DBE2"/><path d="M14 25l13 7.5L14 40 1 32.5z" fill="#C3CCD5"/><path d="M29 34l13 7.5L29 49l-13-7.5z" fill="#D5DBE2"/><path d="M31 15l13 7.5V40l-13-7.5z" fill="#F0A400"/><path d="M57 15l-13 7.5V40l13-7.5z" fill="#FFBE2B"/><path d="M44 7.5L57 15l-13 7.5L31 15z" fill="#FFDB80"/></svg>RentOnMaps</div>
 <button id="add" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>List your place</button>
 <div id="search" hidden></div>
@@ -125,6 +127,7 @@ button.row:active,.row.on.pick{background:var(--soft)}
 <div id="layers" class="sheet" hidden>
   <div class="fhead"><div class="ftitle"><b>Layers</b></div><button class="fx" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <button class="row" id="bSat" type="button" aria-pressed="false"><span>Satellite view</span><i class="sw" aria-hidden="true"></i></button>
+  <button class="row on" id="bCity" type="button" aria-pressed="true"><span>Clean neighbourhood<small>Our own grey buildings instead of Google's</small></span><i class="sw" aria-hidden="true"></i></button>
   <button class="row on" id="bTow" type="button" aria-pressed="true"><span>3D society model<small>DSR Highland Greenz towers and entrance</small></span><i class="sw" aria-hidden="true"></i></button>
   <button class="row" id="dsr" type="button"><span>Flats in DSR Highland Greenz<small>For sale and rent, sample listings</small></span></button>
   <button class="row" id="gate" type="button"><span>Entrance gate<small>View from the road</small></span></button>
@@ -141,10 +144,11 @@ button.row:active,.row.on.pick{background:var(--soft)}
   <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
 </div>
 <div id="msg" role="status" hidden></div>
-<script src="dsr3d.js?v=1798883446"></script>
-<script src="flats.js?v=1798883446"></script>
-<script src="building.js?v=1798883446"></script>
-<script src="places.js?v=1798883446"></script>
+<script src="city.js?v=1798889264"></script>
+<script src="dsr3d.js?v=1798889264"></script>
+<script src="flats.js?v=1798889264"></script>
+<script src="building.js?v=1798889264"></script>
+<script src="places.js?v=1798889264"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
@@ -273,6 +277,7 @@ function init() {
     if (!places.pick(hit.name)) flats.openTower(hit.name, hit.floor);
   });
   el('bSat').onclick = () => { const on = !el('bSat').classList.contains('on'); toggle('bSat', on); map.setMapTypeId(on ? 'hybrid' : 'roadmap'); };
+  el('bCity').onclick = () => { const on = !el('bCity').classList.contains('on'); toggle('bCity', on); if (model) model.ownCity(on); };
   el('bTow').onclick = () => { towersOn = !towersOn; toggle('bTow', towersOn); if (model) model.show(towersOn); homeShown(); };
   el('gate').addEventListener('click', () => sheet(null));
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { const n = !el('nearby').hidden; sheet(null); if (n) { asked++; clearPins(); } });

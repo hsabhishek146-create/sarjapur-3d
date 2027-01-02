@@ -123,9 +123,9 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
     const tools = mk('div', 'ptools', named(btn('', '⟲', ch(a => { a.turn += 5; })), 'Turn left'), named(btn('', '↑', move(0, 1)), 'Move up'), named(btn('', '⟳', ch(a => { a.turn -= 5; })), 'Turn right'), btn('', 'Bigger', size(1.07)),
       named(btn('', '←', move(-1, 0)), 'Move left'), named(btn('', '↓', move(0, -1)), 'Move down'), named(btn('', '→', move(1, 0)), 'Move right'), btn('', 'Smaller', size(.935)),
       btn('', 'Wider', ch(a => { a.w += 1; })), btn('', 'Deeper', ch(a => { a.d += 1; })), btn('two', 'Change front', ch(a => { a.turn += 90; [a.w, a.d] = [a.d, a.w]; })),
-      btn('two', 'Hide more grey', ch(a => { a.clear = Math.min(40, a.clear + 2); })), btn('two', 'Hide less grey', ch(a => { a.clear = Math.max(0, a.clear - 2); })));
+      btn('two', 'Clear more space', ch(a => { a.clear = Math.min(40, a.clear + 2); })), btn('two', 'Clear less', ch(a => { a.clear = Math.max(0, a.clear - 2); })));
     const save = btn('ask', 'Save listing', () => { const p = draft; draft = null; delete p.found; delete p.old; list.push(p); store(); show(p); });
-    panelWith(head('Is this right?', 'Move it into place. Hide any grey that is left.'), tools, mk('div', 'fask', save, btn('call', 'Tap again', () => { dsr.take(draft.id); draft.at = null; ask(); })));
+    panelWith(head('Is this right?', 'Move or turn it until it fits.'), tools, mk('div', 'fask', save, btn('call', 'Tap again', () => { dsr.take(draft.id); draft.at = null; ask(); })));
     redraw(rise); flyTo(draft.at, draft.high, true);
   }
   // one listing

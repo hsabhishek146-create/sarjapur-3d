@@ -164,8 +164,21 @@ function addDsrTowers(map, THREE) {
   const cutBack = new THREE.MeshBasicMaterial({ color: LAND, side: THREE.BackSide, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: B, stencilFuncMask: B, stencilWriteMask: B, stencilFunc: THREE.EqualStencilFunc, stencilZFail: THREE.ZeroStencilOp, stencilZPass: THREE.ZeroStencilOp });
   const cutMats = [cutFront, cutBack];
   const makeCut = geo => { const g = new THREE.Group(), n = -5000 + cutNo++ * 2; cutMats.forEach((m, i) => { const q = new THREE.Mesh(geo, m); q.renderOrder = n + i; q.frustumCulled = false; g.add(q); }); return g; };
+  // inside the mapped area the whole neighbourhood is ours (city.js); cuts are only needed beyond it
+  let city = null, cityOn = true;
+  const inCity = at => cityOn && !!city && city.has((at.lng - ORIGIN.lng) * KX, (at.lat - ORIGIN.lat) * KY);
+  const refit = () => {
+    if (!city) return;
+    const spots = Object.values(placed).map(g => { const at = g.userData.at; return { x: (at.lng - ORIGIN.lng) * KX, y: (at.lat - ORIGIN.lat) * KY, w: at.w, d: at.d, turn: at.turn, more: (at.clear ?? 6) - 6 }; });
+    model.updateMatrixWorld(true); const gate = new THREE.Box3().setFromObject(items.Gate.g), c = gate.getCenter(new THREE.Vector3()), s = gate.getSize(new THREE.Vector3());
+    spots.push({ x: c.x, y: c.y, w: s.x * .5, d: s.y * .5, turn: 0, more: 0 });
+    city.clear(spots); Object.values(placed).forEach(g => { g.userData.cut.visible = !inCity(g.userData.at); }); overlay.requestRedraw();
+  };
+  fetch('city.json?v=1').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+    city = makeCity(THREE, d, ORIGIN, KX, KY); if (scene) scene.add(city.group); refit();
+  }).catch(e => console.warn('neighbourhood', e));
   let anchor = { ...ORIGIN }, ax = KX;
-  const seat = g => { const at = g.userData.at; for (const o of [g, g.userData.cut]) { o.position.set((at.lng - anchor.lng) * ax, 0, -(at.lat - anchor.lat) * KY); o.rotation.y = at.turn * Math.PI / 180; } };
+  const seat = g => { const at = g.userData.at; for (const o of [g, g.userData.cut]) { o.position.set((at.lng - anchor.lng) * ax, o === g ? .5 : 0, -(at.lat - anchor.lat) * KY); o.rotation.y = at.turn * Math.PI / 180; } };
   const reanchor = () => {
     const c = map.getCenter(), lat = c.lat(), lng = c.lng();
     if (Math.hypot((lat - anchor.lat) * KY, (lng - anchor.lng) * ax) < 1000) return;
@@ -212,7 +225,7 @@ function addDsrTowers(map, THREE) {
   overlay.onAdd = () => {
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(); scene2 = new THREE.Scene(); camera2 = new THREE.PerspectiveCamera();
     for (const s of [scene, scene2]) { s.add(new THREE.AmbientLight(0xffffff, 2.0)); const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-0.4, -0.8, 1); s.add(sun); }
-    scene.add(model); scene2.add(others); cutGroup.removeFromParent(); cutScene.add(cutGroup);
+    scene.add(model); if (city) scene.add(city.group); scene2.add(others); cutGroup.removeFromParent(); cutScene.add(cutGroup);
     if (!dsrCut) {
       dsrCut = true;
       for (const o of Object.values(items)) if (o.t) { // the towers' own cuts, following the Align tool
@@ -232,6 +245,7 @@ function addDsrTowers(map, THREE) {
     // Resetting before the draw would switch away from that surface.
     overlay.requestRedraw();
     const st = gl.getParameter(gl.STENCIL_BITS) > 0; cutMats.forEach(m => { m.stencilWrite = st; }); cutFront.visible = st;
+    if (city) { const z = map.getZoom(); city.group.visible = cityOn && map.getMapTypeId() === 'roadmap' && z > 14.6; city.wipe.position.z = Math.max(.5, .5 * 2 ** ((17.5 - z) * .8)); } // higher when far away, where depth is less exact
     renderer.render(cutScene, camera2);
     renderer.render(scene, camera);
     renderer.render(scene2, camera2);
@@ -253,10 +267,11 @@ function addDsrTowers(map, THREE) {
     reset(name) { state[name] = [...(DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); save(); overlay.requestRedraw(); },
     pickAt, band: showBand, where: place0, onframe(f) { frame = f; },
     onproject(f) { onproject = f; },
-    take(id) { const g = placed[id]; if (!g) return; g.removeFromParent(); g.userData.cut.removeFromParent(); g.userData.cut.children[0].geometry.dispose(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); delete placed[id]; overlay.requestRedraw(); },
+    ownCity(on) { cityOn = on; refit(); overlay.requestRedraw(); },
+    take(id) { const g = placed[id]; if (!g) return; g.removeFromParent(); g.userData.cut.removeFromParent(); g.userData.cut.children[0].geometry.dispose(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); delete placed[id]; refit(); overlay.requestRedraw(); },
     put(id, g, at) { this.take(id); g.userData.at = at;
       const m = at.clear ?? 6, geo = new THREE.BoxGeometry(at.w + m * 2, 80, at.d + m * 2); geo.translate(0, 40.35, 0);
-      g.userData.cut = makeCut(geo); cutGroup.add(g.userData.cut); seat(g); placed[id] = g; others.add(g); overlay.requestRedraw(); },
+      g.userData.cut = makeCut(geo); cutGroup.add(g.userData.cut); seat(g); placed[id] = g; others.add(g); refit(); overlay.requestRedraw(); },
     show(on) { model.visible = on; overlay.requestRedraw(); },
     values: () => JSON.stringify(Object.fromEntries(Object.entries(state).filter(([, s]) => s[0] || s[1] || s[2] || s[3] !== 1)))
   };
