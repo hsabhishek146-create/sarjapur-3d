@@ -57,7 +57,7 @@ function wirePlaces({ map, panel, labels, msg, closeOthers, flyTo, topView, near
 
   // ---- panel ----
   const svg = d => { const t = document.createElement('template'); t.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>`; return t.content; };
-  const head = (t, s) => { const x = btn('fx', '', close); x.append(svg('M6 6l12 12M18 6 6 18')); x.setAttribute('aria-label', 'Close'); return mk('div', 'fhead', mk('div', 'ftitle', mk('b', '', t), mk('small', '', s || '')), x); };
+  const head = (t, s) => { const x = btn('fx', '', () => { const p = open; close(); if (p) flyTo(p.at, p.high || 10); }); x.append(svg('M6 6l12 12M18 6 6 18')); x.setAttribute('aria-label', 'Close'); return mk('div', 'fhead', mk('div', 'ftitle', mk('b', '', t), mk('small', '', s || '')), x); };
   const panelWith = (...k) => { closeOthers(); panel.replaceChildren(...k); panel.hidden = false; };
   function close() {
     if (draft && dsr) { dsr.take(draft.id); } draft = null; tapping = false; open = null; panel.hidden = true; document.body.classList.remove('placing');
