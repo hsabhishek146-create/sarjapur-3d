@@ -151,7 +151,9 @@ function addDsrTowers(map, THREE) {
   for (const name of ['All', ...Object.keys(items)]) { state[name] = [...(saved[name] || DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); }
 
   // ---- picking a tower and floor (ground level 4 m, floors 3 m, 12 floors) ----
-  let band = null, frame = null;
+  let band = null, frame = null, onproject = null;
+  const placed = {}, others = new THREE.Group(); // listed places, each with a hidden mesh named place:<id> for taps
+  others.rotation.x = Math.PI / 2;
   const clearBand = () => { if (band) { band.removeFromParent(); band.geometry.dispose(); band.material.dispose(); band = null; } };
   const showBand = (name, floor) => {
     clearBand();
@@ -166,11 +168,11 @@ function addDsrTowers(map, THREE) {
   };
   const ray = new THREE.Raycaster(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
   const pickAt = (x, y) => { // x, y from -1 to 1 across the map
-    if (!camera || !model.visible) return null;
-    model.updateMatrixWorld(true); inv.copy(camera.projectionMatrix).invert();
+    if (!camera) return null;
+    model.updateMatrixWorld(true); others.updateMatrixWorld(true); inv.copy(camera.projectionMatrix).invert();
     ray.ray.origin.set(x, y, -1).applyMatrix4(inv);
     ray.ray.direction.set(x, y, 1).applyMatrix4(inv).sub(ray.ray.origin).normalize();
-    const hit = ray.intersectObjects(Object.values(items).map(o => o.pick).filter(Boolean), false)[0];
+    const hit = ray.intersectObjects([...(model.visible ? Object.values(items).map(o => o.pick).filter(Boolean) : []), ...Object.values(placed).map(g => g.children.find(m => m.name.startsWith('place:'))).filter(Boolean)], false)[0];
     return hit ? { name: hit.object.name, floor: Math.max(1, Math.min(12, Math.floor((hit.point.z - 4) / 3) + 1)) } : null;
   };
   const tops = () => Object.values(items).filter(o => o.pick).map(o => {
@@ -190,7 +192,7 @@ function addDsrTowers(map, THREE) {
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera();
     scene.add(new THREE.AmbientLight(0xffffff, 2.0));
     const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-0.4, -0.8, 1); scene.add(sun);
-    scene.add(model);
+    scene.add(model); scene.add(others);
   };
   overlay.onContextRestored = ({ gl }) => {
     renderer = new THREE.WebGLRenderer({ canvas: gl.canvas, context: gl, ...gl.getContextAttributes() });
@@ -204,6 +206,10 @@ function addDsrTowers(map, THREE) {
     renderer.render(scene, camera);
     renderer.resetState();
     if (frame) frame(model.visible ? tops() : []);
+    if (onproject) onproject((at, h) => {
+      const m = camera.projectionMatrix.elements; v.set((at.lng - ORIGIN.lng) * KX, (at.lat - ORIGIN.lat) * KY, h);
+      const w = m[3] * v.x + m[7] * v.y + m[11] * v.z + m[15]; v.applyMatrix4(camera.projectionMatrix); return { x: v.x, y: v.y, ahead: w > 0 };
+    });
   };
   overlay.onContextLost = () => { if (renderer) renderer.dispose(); renderer = null; };
   overlay.setMap(map);
@@ -215,6 +221,9 @@ function addDsrTowers(map, THREE) {
     nudge(name, e, n, turn, size) { const s = state[name]; s[0] = round(s[0] + e); s[1] = round(s[1] + n); s[2] = round(s[2] + turn); s[3] = round(s[3] * size); apply(name); save(); overlay.requestRedraw(); },
     reset(name) { state[name] = [...(DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); save(); overlay.requestRedraw(); },
     pickAt, band: showBand, where: place0, onframe(f) { frame = f; },
+    onproject(f) { onproject = f; },
+    take(id) { const g = placed[id]; if (!g) return; g.removeFromParent(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); delete placed[id]; overlay.requestRedraw(); },
+    put(id, g, at) { this.take(id); g.position.set((at.lng - ORIGIN.lng) * KX, 0, -(at.lat - ORIGIN.lat) * KY); g.rotation.y = at.turn * Math.PI / 180; placed[id] = g; others.add(g); overlay.requestRedraw(); },
     show(on) { model.visible = on; overlay.requestRedraw(); },
     values: () => JSON.stringify(Object.fromEntries(Object.entries(state).filter(([, s]) => s[0] || s[1] || s[2] || s[3] !== 1)))
   };

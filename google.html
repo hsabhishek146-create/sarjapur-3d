@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="only light">
-<title>Sarjapur map</title>
+<title>RentOnMaps · List. Buy. Rent.</title>
+<meta name="description" content="Maps take you to your place. This one finds it. Homes, shops, offices and land on a 3D map.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -75,6 +76,25 @@ button.row:active,.row.on.pick{background:var(--soft)}
 .badge i{font-style:normal;font-weight:700;color:#fff;min-width:20px;padding:4px 5px;border-radius:10px;text-align:center}
 .badge i.sale{background:var(--sale)}.badge i.rent{background:var(--rent)}
 .badge.on{outline:3px solid #FFB300}
+#brand{position:fixed;left:12px;top:12px;z-index:3;display:flex;align-items:center;gap:8px;height:52px;padding:0 16px 0 10px;border-radius:26px;background:var(--panel);box-shadow:var(--shade);font-weight:700;font-size:17px;letter-spacing:-.02em}
+#add{position:fixed;left:12px;bottom:100px;z-index:4;height:52px;padding:0 20px 0 14px;border:0;border-radius:26px;background:#FFB300;font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;box-shadow:var(--shade)}
+@media(max-width:700px){body:has(.sheet:not([hidden])) :is(#add,#brand){display:none}}
+@media(min-width:701px){#add{bottom:60px}}
+#labels{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.ptag{position:absolute;left:0;top:0;pointer-events:auto;min-height:34px;border:0;border-radius:17px;padding:0 14px;background:#FFB300;color:#1D2329;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:var(--shade)}
+.ptag::after{content:"";position:absolute;inset:-6px 0}
+.ptag.on{background:var(--ink);color:#fff}
+.placing #add,.placing #me,.placing #badges,.placing #dock{display:none}
+.way{display:block;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:16px;margin-bottom:8px;color:var(--ink);text-decoration:none;line-height:1.35;background:var(--panel)}
+.way b{display:block;font-size:16px}.way small{color:var(--mute);font-size:14px}
+.way.ai{background:#FFB300;border-color:#FFB300}.way.ai small{color:#3A2C00}
+.pform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow:auto;padding:2px}
+.pform label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.pform input,.pform select{width:100%;height:46px;border:1px solid #B9C2CC;border-radius:12px;background:#fff;padding:0 10px;font-size:16px;color:var(--ink);font-weight:500}
+.pform input[type=color]{padding:5px}
+.ptools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.pphoto{display:block;width:100%;height:150px;object-fit:cover;border-radius:14px;margin-bottom:10px}
+.call{cursor:pointer;background:var(--panel)}.fask>.call{flex:1 1 auto}
 #align{position:fixed;left:12px;bottom:32px;z-index:7;background:var(--panel);border-radius:16px;box-shadow:var(--shade);padding:10px;width:228px}
 #align select{width:100%;min-height:40px;margin-bottom:8px}
 #align .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -87,6 +107,9 @@ button.row:active,.row.on.pick{background:var(--soft)}
 <body>
 <div id="map"></div>
 <div id="badges"></div>
+<div id="labels"></div>
+<div id="brand"><svg width="38" height="33" viewBox="0 0 58 50" aria-hidden="true"><path d="M29 16l13 7.5-13 7.5-13-7.5z" fill="#D5DBE2"/><path d="M14 25l13 7.5L14 40 1 32.5z" fill="#C3CCD5"/><path d="M29 34l13 7.5L29 49l-13-7.5z" fill="#D5DBE2"/><path d="M31 15l13 7.5V40l-13-7.5z" fill="#F0A400"/><path d="M57 15l-13 7.5V40l13-7.5z" fill="#FFBE2B"/><path d="M44 7.5L57 15l-13 7.5L31 15z" fill="#FFDB80"/></svg>RentOnMaps</div>
+<button id="add" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>List your place</button>
 <div id="search" hidden></div>
 <button id="me" type="button" aria-label="My location"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></button>
 <nav id="dock" aria-label="Map controls">
@@ -97,6 +120,7 @@ button.row:active,.row.on.pick{background:var(--soft)}
 </nav>
 <div id="nearby" class="sheet" hidden><div class="fhead"><div class="ftitle"><b>Nearby</b><small id="from"></small></div><button class="fx" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="chips" id="chips"></div><div id="list" aria-live="polite"></div></div>
 <div id="flats" class="sheet" hidden></div>
+<div id="place" class="sheet" hidden></div>
 <div id="layers" class="sheet" hidden>
   <div class="fhead"><div class="ftitle"><b>Layers</b></div><button class="fx" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <button class="row" id="bSat" type="button" aria-pressed="false"><span>Satellite view</span><i class="sw" aria-hidden="true"></i></button>
@@ -116,8 +140,10 @@ button.row:active,.row.on.pick{background:var(--soft)}
   <textarea id="vals" rows="3" readonly hidden aria-label="Alignment values to send"></textarea>
 </div>
 <div id="msg" role="status" hidden></div>
-<script src="dsr3d.js?v=1798829252"></script>
-<script src="flats.js?v=1798829252"></script>
+<script src="dsr3d.js?v=1798867780"></script>
+<script src="flats.js?v=1798867780"></script>
+<script src="building.js?v=1798867780"></script>
+<script src="places.js?v=1798867780"></script>
 <script>
 const KEY = 'AIzaSyCMV8lweq8fpsVPp-UC4NMO0P-wbM_jwJY';
 const MAP_ID = 'd49ccd76d8f833eb7d0b193f';
@@ -140,7 +166,7 @@ function wireAlign(map, dsr) {
     if (navigator.clipboard) navigator.clipboard.writeText(vals.value).then(() => msg('Copied. Paste it into the chat.'), () => msg('Select the text in the box and copy it.'));
   };
   const open = on => {
-    panel.hidden = !on; el('dock').hidden = el('me').hidden = el('badges').hidden = on; el('layers').hidden = el('search').hidden = true; msg('');
+    panel.hidden = !on; el('dock').hidden = el('me').hidden = el('badges').hidden = on; el('layers').hidden = el('search').hidden = true; el('add').hidden = on; msg('');
     // top view over satellite imagery, so roofs can be matched
     if (on) { map.setMapTypeId('hybrid'); map.moveCamera({ center: DSR, zoom: 18, tilt: 0, heading: 0 }); }
     else { map.setMapTypeId(el('bSat').classList.contains('on') ? 'hybrid' : 'roadmap'); map.moveCamera({ tilt: 60, heading: 20 }); }
@@ -209,17 +235,26 @@ function init() {
   let model = null, towersOn = true;
   const flats = wireFlats({ panel: el('flats'), badges: el('badges'), msg,
     quiet: () => !el('nearby').hidden || map.getZoom() < 16.2, // no tower labels over Nearby results or from far away
-    onOpen: () => { sheet(null); asked++; clearPins(); },
+    onOpen: () => { if (places.isOpen()) places.close(); sheet(null); asked++; clearPins(); },
     goTo: p => { const z = innerWidth > 700 ? 18.8 : 18.3, head = map.getTilt() < 20 ? 20 : map.getHeading() || 0; halt(); fly(above(p, z, 60, head, 22), z, 60, head); } });
+  // places people list
+  let around = null;
+  const places = wirePlaces({ map, panel: el('place'), labels: el('labels'), msg,
+    closeOthers: () => { if (flats.isOpen()) flats.close(); for (const s of ['nearby', 'layers', 'search']) el(s).hidden = true; for (const b of ['bNear', 'bLayers', 'bSearch']) { el(b).classList.remove('on'); el(b).setAttribute('aria-expanded', false); } asked++; clearPins(); },
+    topView: () => { const c = map.getCenter().toJSON(), z = Math.max(18.5, map.getZoom()); halt(); fly(c, z, 0, 0); },
+    flyTo: (p, high, front) => { const c = clear(), z = Math.max(17.5, Math.min(20.8, Math.log2(156543 * Math.cos(p.lat * Math.PI / 180) * Math.min(c.w * .5, c.h * .55) / Math.max(p.w, p.d, (high || 10) * 1.05)))), head = front ? ((25 - p.turn) % 360 + 360) % 360 : map.getTilt() < 20 ? 20 : map.getHeading() || 0; halt(); fly(above(p, z, 60, head, Math.min(20, high / 2)), z, 60, head); },
+    nearby: p => { around = p; sheet('nearby'); showNearby(); } });
+  el('add').onclick = () => places.start();
   const sheet = name => {
     if (flats.isOpen()) flats.close();
+    if (places.isOpen()) places.close();
     for (const [s, b] of [['nearby', 'bNear'], ['layers', 'bLayers'], ['search', 'bSearch']]) {
       const on = s === name && el(s).hidden;
       el(s).hidden = !on; el(b).setAttribute('aria-expanded', on); el(b).classList.toggle('on', on);
     }
   };
   const toggle = (id, on) => { el(id).classList.toggle('on', on); el(id).setAttribute('aria-pressed', on); };
-  el('bNear').onclick = () => { sheet('nearby'); if (!el('nearby').hidden) showNearby(); };
+  el('bNear').onclick = () => { around = null; sheet('nearby'); if (!el('nearby').hidden) showNearby(); };
   el('bLayers').onclick = () => sheet('layers');
   el('bSearch').onclick = () => { sheet('search'); const box = el('search').firstElementChild; if (box && !el('search').hidden) box.focus(); };
   el('b3d').onclick = () => { const on = map.getTilt() < 20; map.moveCamera({ tilt: on ? 60 : 0, heading: on ? 20 : 0 }); toggle('b3d', on); };
@@ -228,10 +263,12 @@ function init() {
   for (const t of ['pointerdown', 'pointerup']) el('map').addEventListener(t, e => { tap = e; }, { passive: true, capture: true });
   map.addListener('click', e => {
     info.close();
+    if (places.busy() && !places.tapping()) return; // keep a listing that is being checked
+    if (places.tapping()) { if (e && e.stop) e.stop(); if (e && e.latLng) places.tapAt(e.latLng.toJSON()); return; }
     const r = el('map').getBoundingClientRect(), hit = model && tap && model.pickAt((tap.clientX - r.left) / r.width * 2 - 1, 1 - (tap.clientY - r.top) / r.height * 2);
     if (!hit) return sheet(null);
     if (e && e.stop) e.stop(); // keep Google's own place card closed
-    flats.openTower(hit.name, hit.floor);
+    if (!places.pick(hit.name)) flats.openTower(hit.name, hit.floor);
   });
   el('bSat').onclick = () => { const on = !el('bSat').classList.contains('on'); toggle('bSat', on); map.setMapTypeId(on ? 'hybrid' : 'roadmap'); };
   el('bTow').onclick = () => { towersOn = !towersOn; toggle('bTow', towersOn); if (model) model.show(towersOn); homeShown(); };
@@ -279,16 +316,16 @@ function init() {
   const note = t => { const d = document.createElement('div'); d.className = 'row'; d.textContent = t; el('list').replaceChildren(d); };
   const clearPins = () => { pins.forEach(m => m.setMap(null)); pins = []; shown = []; picked = null; info.close(); el('bNear').style.removeProperty('--k'); };
   async function showNearby(stay) {
-    const at = me || DSR, id = ++asked, key = kind + at.lat.toFixed(3) + at.lng.toFixed(3);
+    const at = around || me || DSR, id = ++asked, key = kind + at.lat.toFixed(3) + at.lng.toFixed(3);
     [...el('chips').children].forEach(c => c.classList.toggle('on', c.textContent === kind));
-    el('from').textContent = 'Within 1.5 km of ' + (me ? 'you' : 'DSR Highland Greenz');
+    el('from').textContent = 'Within 1.5 km of ' + (around ? around.name : me ? 'you' : 'DSR Highland Greenz');
     clearPins(); note('Searching…'); el('bNear').style.setProperty('--k', COLORS[kind]);
     try {
       if (!cache[key]) {
         const { Place, SearchNearbyRankPreference } = await google.maps.importLibrary('places');
         const { places } = await Place.searchNearby({
           fields: ['displayName', 'location', 'primaryTypeDisplayName'],
-          locationRestriction: { center: at, radius: 1500 },
+          locationRestriction: { center: { lat: at.lat, lng: at.lng }, radius: 1500 },
           includedTypes: KINDS[kind], maxResultCount: 20,
           rankPreference: SearchNearbyRankPreference.DISTANCE
         });
@@ -330,7 +367,7 @@ function init() {
   for (const id of ['bLayers', 'bSearch']) el(id).addEventListener('click', () => { asked++; clearPins(); });
 
   import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
-    .then(THREE => { const dsr = addDsrTowers(map, THREE); wireAlign(map, dsr); model = dsr; model.show(towersOn); flats.model(dsr); homeShown(); })
+    .then(THREE => { const dsr = addDsrTowers(map, THREE); wireAlign(map, dsr); model = dsr; model.show(towersOn); flats.model(dsr); homeShown(); places.ready(THREE, dsr); })
     .catch(e => { console.warn(e); msg('The 3D towers could not load: ' + e.message); });
 
   // search (Places API (New))
