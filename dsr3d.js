@@ -165,7 +165,7 @@ function addDsrTowers(map, THREE) {
   const cutMats = [cutFront, cutBack];
   const makeCut = geo => { const g = new THREE.Group(), n = -5000 + cutNo++ * 2; cutMats.forEach((m, i) => { const q = new THREE.Mesh(geo, m); q.renderOrder = n + i; q.frustumCulled = false; g.add(q); }); return g; };
   // inside the mapped area the whole neighbourhood is ours (city.js); cuts are only needed beyond it
-  let city = null, cityOn = true;
+  let city = null, cityOn = false, cityAsked = false;
   const inCity = at => cityOn && !!city && city.has((at.lng - ORIGIN.lng) * KX, (at.lat - ORIGIN.lat) * KY);
   const refit = () => {
     if (!city) return;
@@ -174,9 +174,9 @@ function addDsrTowers(map, THREE) {
     spots.push({ x: c.x, y: c.y, w: s.x * .5, d: s.y * .5, turn: 0, more: 0 });
     city.clear(spots); Object.values(placed).forEach(g => { g.userData.cut.visible = !inCity(g.userData.at); }); overlay.requestRedraw();
   };
-  fetch('city.json?v=1').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  const loadCity = () => { if (cityAsked) return; cityAsked = true; fetch('city.json?v=1').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
     city = makeCity(THREE, d, ORIGIN, KX, KY); if (scene) scene.add(city.group); refit();
-  }).catch(e => console.warn('neighbourhood', e));
+  }).catch(e => { cityAsked = false; console.warn('neighbourhood', e); }); };
   let anchor = { ...ORIGIN }, ax = KX;
   const seat = g => { const at = g.userData.at; for (const o of [g, g.userData.cut]) { o.position.set((at.lng - anchor.lng) * ax, o === g ? .5 : 0, -(at.lat - anchor.lat) * KY); o.rotation.y = at.turn * Math.PI / 180; } };
   const reanchor = () => {
@@ -267,7 +267,7 @@ function addDsrTowers(map, THREE) {
     reset(name) { state[name] = [...(DSR_ALIGN[name] || [0, 0, 0, 1])]; apply(name); save(); overlay.requestRedraw(); },
     pickAt, band: showBand, where: place0, onframe(f) { frame = f; },
     onproject(f) { onproject = f; },
-    ownCity(on) { cityOn = on; refit(); overlay.requestRedraw(); },
+    ownCity(on) { cityOn = on; if (on) loadCity(); refit(); overlay.requestRedraw(); },
     take(id) { const g = placed[id]; if (!g) return; g.removeFromParent(); g.userData.cut.removeFromParent(); g.userData.cut.children[0].geometry.dispose(); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); delete placed[id]; refit(); overlay.requestRedraw(); },
     put(id, g, at) { this.take(id); g.userData.at = at;
       const m = at.clear ?? 6, geo = new THREE.BoxGeometry(at.w + m * 2, 80, at.d + m * 2); geo.translate(0, 40.35, 0);
